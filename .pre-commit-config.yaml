@@ -1,0 +1,4 @@
+repos:
+  - repo: https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-actions
+    rev: v1.0.0
+    hooks: [{id: pmbb-scrub}]

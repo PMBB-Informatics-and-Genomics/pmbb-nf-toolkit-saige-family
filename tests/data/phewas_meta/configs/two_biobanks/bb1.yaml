@@ -1,0 +1,7 @@
+# relative paths (inherits, results_dir) resolve against this file's folder
+inherits: study.yaml
+biobank: BB1
+results_dir: ../../BB1
+cohorts:
+  POP1: BB1_POP1
+  POP2: BB1_POP2

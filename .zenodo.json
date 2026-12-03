@@ -1,0 +1,8 @@
+{
+  "title": "pmbb-nf-toolkit-saige-family",
+  "description": "pmbb-nf-toolkit-saige-family: Nextflow pipeline of the PMBB nf-toolkit.",
+  "upload_type": "software",
+  "creators": [{"name": "Rodriguez, Zachary", "affiliation": "University of Pennsylvania"}],
+  "license": "MIT",
+  "keywords": ["nextflow", "genomics", "PMBB"]
+}

@@ -1,0 +1,22 @@
+# Python tools for bin/ scripts, plus bgenix. Pins match the last dev image that
+# passed the dev unit tests (pennbiobank/saige:latest, built 2026-05-20).
+# Keep in sync with requirements.txt (pytest/CI) and the smoke test in Dockerfile.
+name: base
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12.13
+  - numpy=2.4.6
+  - pandas=3.0.3
+  - scipy=1.17.1
+  - matplotlib=3.10.9
+  - seaborn=0.13.2
+  - adjusttext=1.3.0
+  - dominate=2.9.1
+  - bgenix=1.1.7
+  - libtiff
+  - procps-ng
+  - pip
+  - setuptools
+  - wheel

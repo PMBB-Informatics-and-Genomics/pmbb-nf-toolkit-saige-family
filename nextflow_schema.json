@@ -1,0 +1,647 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family/main/nextflow_schema.json",
+  "title": "pmbb-nf-toolkit-saige-family parameters",
+  "description": "SAIGE association analyses (GWAS, SAIGE-GATE survival, ExWAS gene tests, gene and variant PheWAS, PheWAS meta-analysis). Pick one with --analysis.",
+  "type": "object",
+  "$defs": {
+    "analysis_options": {
+      "title": "Analysis",
+      "type": "object",
+      "description": "Which SAIGE analysis to run. Each analysis uses the groups marked for it below.",
+      "required": [
+        "analysis"
+      ],
+      "properties": {
+        "analysis": {
+          "type": "string",
+          "description": "Analysis to run: gwas (single-variant association; also SAIGE-GATE survival when survival_pheno_list is set), exwas (gene-based tests), gene_phewas (gene-based PheWAS), variant_phewas (single-variant PheWAS, optional exposure mode), phewas_meta (meta-analysis of variant PheWAS runs).",
+          "enum": [
+            "gwas",
+            "exwas",
+            "gene_phewas",
+            "variant_phewas",
+            "phewas_meta"
+          ]
+        }
+      }
+    },
+    "input_options": {
+      "title": "Phenotypes and cohorts",
+      "type": "object",
+      "description": "Used by gwas, exwas, gene_phewas and variant_phewas.",
+      "properties": {
+        "data_csv": {
+          "type": "string",
+          "description": "CSV of participant phenotypes and covariates, one row per participant.",
+          "format": "file-path"
+        },
+        "cohort_sets": {
+          "type": "string",
+          "description": "Cohort membership table: id_col plus one 0/1 column per cohort.",
+          "format": "file-path"
+        },
+        "id_col": {
+          "type": "string",
+          "description": "Participant ID column in data_csv and cohort_sets."
+        },
+        "cohort_list": {
+          "type": "array",
+          "description": "Cohorts (columns of cohort_sets) to analyse."
+        },
+        "sex_strat_cohort_list": {
+          "type": "array",
+          "default": [],
+          "description": "Sex-stratified subset of cohort_list; these use sex_strat_cat_covars / sex_strat_cont_covars."
+        },
+        "bin_pheno_list": {
+          "type": [
+            "array",
+            "string"
+          ],
+          "default": [],
+          "description": "Binary phenotype columns: a list, or a file with one name per line."
+        },
+        "quant_pheno_list": {
+          "type": [
+            "array",
+            "string"
+          ],
+          "default": [],
+          "description": "Quantitative phenotype columns: a list, or a file with one name per line."
+        },
+        "survival_pheno_list": {
+          "type": [
+            "array",
+            "string"
+          ],
+          "default": [],
+          "description": "Survival (time-to-event) phenotype columns, run with SAIGE-GATE: a list, or a file with one name per line."
+        },
+        "event_time_col": {
+          "type": "string",
+          "description": "Event-time column in data_csv. Required when survival_pheno_list is set."
+        },
+        "event_time_bin": {
+          "type": "number",
+          "description": "Bin size for event times, in the unit of event_time_col. Required when survival_pheno_list is set."
+        },
+        "sex_specific_pheno_file": {
+          "type": "string",
+          "description": "File listing phenotypes (one per line) that run only in sex-stratified cohorts.",
+          "format": "file-path"
+        },
+        "cat_covars": {
+          "type": "array",
+          "default": [],
+          "description": "Categorical covariate columns."
+        },
+        "cont_covars": {
+          "type": "array",
+          "default": [],
+          "description": "Continuous covariate columns."
+        },
+        "sex_strat_cat_covars": {
+          "type": "array",
+          "default": [],
+          "description": "Categorical covariates for sex-stratified cohorts (usually cat_covars without sex)."
+        },
+        "sex_strat_cont_covars": {
+          "type": "array",
+          "description": "Continuous covariates for sex-stratified cohorts. Default: cont_covars."
+        },
+        "chromosome_list": {
+          "type": "array",
+          "description": "Chromosomes to test in step 2, e.g. [\"1\", \"2\"]."
+        },
+        "min_bin_cases": {
+          "type": "integer",
+          "default": 50,
+          "description": "Minimum cases (non-missing phenotype and covariates) to run a binary phenotype in a cohort."
+        },
+        "min_quant_n": {
+          "type": "integer",
+          "default": 500,
+          "description": "Minimum non-missing samples to run a quantitative phenotype in a cohort."
+        },
+        "min_survival_cases": {
+          "type": "integer",
+          "description": "Minimum events to run a survival phenotype in a cohort. Default: 100 for gwas, 50 otherwise."
+        }
+      }
+    },
+    "genotype_options": {
+      "title": "Genotypes",
+      "type": "object",
+      "description": "Step 1 and step 2 genotype inputs. Prefixes are path stems without the file extension.",
+      "properties": {
+        "ftype": {
+          "type": "string",
+          "description": "Step 2 genotype format for gwas and variant_phewas.",
+          "enum": [
+            "PLINK1",
+            "PLINK2",
+            "BGEN"
+          ]
+        },
+        "step1_plink_prefix": {
+          "type": "string",
+          "description": "PLINK 1 fileset for step 1 (null model); usually a pruned, high-quality marker set."
+        },
+        "step2_plink_prefix": {
+          "type": "string",
+          "description": "PLINK 1 prefix for step 2; the chromosome is appended (prefix + chr + .bed)."
+        },
+        "step2_pgen_prefix": {
+          "type": "string",
+          "description": "PLINK 2 prefix for step 2; the chromosome is appended."
+        },
+        "step2_bgen_prefix": {
+          "type": "string",
+          "description": "BGEN prefix for step 2; the chromosome is appended (.bgen and .bgen.bgi)."
+        },
+        "bgen_samplefile": {
+          "type": "string",
+          "description": "BGEN .sample file. Required when ftype is BGEN.",
+          "format": "file-path"
+        },
+        "exome_plink_prefix": {
+          "type": "string",
+          "description": "Exome PLINK fileset for exwas and gene_phewas, used for both steps unless step1/step2 prefixes are set."
+        },
+        "is_chr_separated": {
+          "type": "boolean",
+          "default": false,
+          "description": "exwas / gene_phewas: step 2 exome files are split by chromosome (prefix + chr)."
+        },
+        "use_sparse_GRM": {
+          "type": "boolean",
+          "default": false,
+          "description": "Fit step 1 with a precomputed sparse GRM (needs step1_sparse_grm and step1_sparse_grm_samples)."
+        },
+        "step1_sparse_grm": {
+          "type": "string",
+          "description": "Sparse GRM .mtx file.",
+          "format": "file-path"
+        },
+        "step1_sparse_grm_samples": {
+          "type": "string",
+          "description": "Sample IDs for the sparse GRM.",
+          "format": "file-path"
+        },
+        "enable_chunking": {
+          "type": "boolean",
+          "default": false,
+          "description": "gwas / variant_phewas: run step 2 on sub-chromosome chunks listed in chunks_manifest."
+        },
+        "chunks_manifest": {
+          "type": "string",
+          "description": "Tab-separated chromosome<TAB>file stem, one row per chunk. Required with enable_chunking.",
+          "format": "file-path"
+        },
+        "snplist": {
+          "type": "string",
+          "description": "variant_phewas: file of variants to test (others are dropped before step 2).",
+          "format": "file-path"
+        },
+        "isImputed": {
+          "type": "string",
+          "default": "FALSE",
+          "description": "Step 2 genotypes are imputed (\"TRUE\" / \"FALSE\").",
+          "enum": [
+            "TRUE",
+            "FALSE"
+          ]
+        },
+        "minInfo": {
+          "type": "number",
+          "default": 0,
+          "description": "Minimum imputation info score (only when isImputed is TRUE)."
+        }
+      }
+    },
+    "step1_options": {
+      "title": "Step 1 (null model)",
+      "type": "object",
+      "description": "PLINK QC of the step 1 markers and the SAIGE null model.",
+      "properties": {
+        "maf": {
+          "type": "number",
+          "default": 0.01,
+          "description": "Minimum MAF for step 1 markers."
+        },
+        "geno": {
+          "type": "number",
+          "default": 0.01,
+          "description": "Maximum missingness for step 1 markers."
+        },
+        "hwe": {
+          "type": "number",
+          "default": 1e-06,
+          "description": "HWE p-value threshold for step 1 markers."
+        },
+        "min_vars_for_GRM": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "description": "Minimum markers left after QC (default 30000)."
+        },
+        "max_vars_for_GRM": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "description": "Maximum markers for the GRM (default 150000); markers are pruned to this."
+        },
+        "pruning_r2_for_GRM": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "description": "LD-pruning r2 for step 1 markers (default 0.6)."
+        },
+        "min_rare_vars_for_GRM": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "description": "exwas / gene_phewas: minimum rare markers (MAC 10-20 and >20) for variance ratios (default 300)."
+        },
+        "LOCO": {
+          "type": "string",
+          "description": "Leave-one-chromosome-out. Default: TRUE for gwas and variant_phewas, FALSE for exwas and gene_phewas (SAIGE turns it off for categorical variance ratios).",
+          "enum": [
+            "TRUE",
+            "FALSE"
+          ]
+        },
+        "GPU": {
+          "type": "string",
+          "default": "OFF",
+          "description": "GPU step 1 with SAIGE-DOE. Experimental: only wired for the AoU and DNAnexus hosts; the LPC branch needs a local saige-doe image.",
+          "enum": [
+            "ON",
+            "OFF"
+          ],
+          "hidden": true
+        },
+        "step1_script": {
+          "type": "string",
+          "default": "/usr/local/bin/step1_fitNULLGLMM.R",
+          "description": "SAIGE step 1 script inside the container.",
+          "hidden": true
+        }
+      }
+    },
+    "step2_options": {
+      "title": "Step 2 (association tests)",
+      "type": "object",
+      "description": "SAIGE step 2 settings shared by all association analyses.",
+      "properties": {
+        "min_maf": {
+          "type": "number",
+          "default": 0,
+          "description": "Minimum MAF for a tested variant."
+        },
+        "min_mac": {
+          "type": "number",
+          "default": 40,
+          "description": "Minimum MAC for a tested variant."
+        },
+        "use_firth": {
+          "type": "boolean",
+          "default": false,
+          "description": "Firth correction for binary traits below firth_cutoff."
+        },
+        "firth_cutoff": {
+          "type": "number",
+          "default": 0.1,
+          "description": "P-value below which Firth is applied."
+        },
+        "is_noadjCov": {
+          "type": "boolean",
+          "default": false,
+          "description": "Passed to step 2 as --is_noadjCov. Keep false: SAIGE 1.4.5-1.5.2 default TRUE deflates p-values when the effect allele is major (saigegit/SAIGE#206)."
+        },
+        "step2_script": {
+          "type": "string",
+          "default": "/usr/local/bin/step2_SPAtests.R",
+          "description": "SAIGE step 2 script inside the container.",
+          "hidden": true
+        }
+      }
+    },
+    "gene_options": {
+      "title": "Gene-based tests",
+      "type": "object",
+      "description": "exwas and gene_phewas.",
+      "properties": {
+        "group_file_prefix": {
+          "type": "string",
+          "description": "SAIGE group file prefix; the chromosome and .txt are appended."
+        },
+        "grouptest_maf": {
+          "type": "string",
+          "description": "Comma-separated max MAF cutoffs, e.g. \"0.0001,0.001,0.01\"."
+        },
+        "grouptest_annotation": {
+          "type": "string",
+          "description": "Comma-separated annotation masks; ';' joins annotations in one mask."
+        },
+        "burden_only": {
+          "type": "boolean",
+          "default": false,
+          "description": "Run only burden tests (skip SKAT and SKAT-O)."
+        },
+        "use_weighted_group_test": {
+          "type": "boolean",
+          "default": false,
+          "description": "Use weighted group tests."
+        },
+        "gene_list_file": {
+          "type": "string",
+          "description": "gene_phewas: genes to test, one per line (others are dropped from the group files).",
+          "format": "file-path"
+        },
+        "gene_location_file": {
+          "type": "string",
+          "description": "Gene coordinates for plots (gene, chromosome, start, end).",
+          "format": "file-path"
+        }
+      }
+    },
+    "phewas_options": {
+      "title": "PheWAS",
+      "type": "object",
+      "description": "variant_phewas and gene_phewas.",
+      "properties": {
+        "pheno_descriptions_file": {
+          "type": "string",
+          "description": "CSV with PHENO, DESCRIPTION, CATEGORY used to label PheWAS plots.",
+          "format": "file-path"
+        },
+        "bin_exposure_list": {
+          "type": [
+            "array",
+            "string"
+          ],
+          "description": "variant_phewas exposure mode: binary exposure columns in data_csv (list or file)."
+        },
+        "cont_exposure_list": {
+          "type": [
+            "array",
+            "string"
+          ],
+          "description": "variant_phewas exposure mode: continuous exposure columns in data_csv (list or file)."
+        },
+        "cont_exposure_transform": {
+          "type": "string",
+          "default": "none",
+          "description": "Transform for continuous exposures.",
+          "enum": [
+            "none",
+            "inverse_normal"
+          ]
+        },
+        "varphewas_plot_max_labels": {
+          "type": "integer",
+          "default": 20,
+          "description": "Maximum labelled points per PheWAS plot."
+        },
+        "varphewas_plot_max_labels_per_category": {
+          "type": "integer",
+          "default": 5,
+          "description": "Maximum labelled points per phenotype category."
+        }
+      }
+    },
+    "phewas_meta_options": {
+      "title": "PheWAS meta-analysis",
+      "type": "object",
+      "description": "phewas_meta only.",
+      "properties": {
+        "biobank_yamls": {
+          "type": [
+            "array",
+            "string"
+          ],
+          "default": [],
+          "description": "One biobank YAML per biobank (list, or comma-separated on the command line)."
+        },
+        "analyses": {
+          "type": "object",
+          "default": {},
+          "description": "Map of analysis name to the meta cohort labels it combines."
+        },
+        "allow_missing_cohorts": {
+          "type": "boolean",
+          "default": false,
+          "description": "Continue when a cohort or exposure has no sumstats file."
+        },
+        "min_meta_studies": {
+          "type": "integer",
+          "default": 2,
+          "description": "Minimum contributing cohorts for a top hit."
+        },
+        "meta_p_col": {
+          "type": "string",
+          "default": "p_ivw",
+          "description": "P-value column used to rank and filter.",
+          "enum": [
+            "p_ivw",
+            "p_stouffer"
+          ]
+        },
+        "test_id_cols": {
+          "type": "array",
+          "default": [
+            "exposure",
+            "outcome"
+          ],
+          "description": "Columns that define one test (only exposure, outcome is supported)."
+        },
+        "forest_plot_max": {
+          "type": "integer",
+          "default": 50,
+          "description": "Maximum forest plots per analysis."
+        }
+      }
+    },
+    "output_options": {
+      "title": "Output",
+      "type": "object",
+      "description": "Where results go and how they are summarised.",
+      "properties": {
+        "outdir": {
+          "type": "string",
+          "default": "results",
+          "description": "Output directory.",
+          "format": "directory-path"
+        },
+        "publish_dir_mode": {
+          "type": "string",
+          "default": "copy",
+          "description": "How results are published to outdir.",
+          "enum": [
+            "copy",
+            "copyNoFollow",
+            "link",
+            "move",
+            "rellink",
+            "symlink"
+          ],
+          "hidden": true
+        },
+        "p_cutoff_summarize": {
+          "type": "number",
+          "default": 1e-05,
+          "description": "P-value threshold for the top-hits summary tables."
+        },
+        "gwas_col_names": {
+          "type": "object",
+          "default": {
+            "CHR": "chromosome",
+            "POS": "base_pair_location",
+            "MarkerID": "variant_id",
+            "Allele1": "other_allele",
+            "Allele2": "effect_allele",
+            "AC_Allele2": "effect_allele_count",
+            "AF_Allele2": "effect_allele_frequency",
+            "MissingRate": "missing_rate",
+            "BETA": "beta",
+            "SE": "standard_error",
+            "Tstat": "t_statistic",
+            "var": "variance",
+            "p.value": "p_value",
+            "p.value.NA": "p_value_na",
+            "Is.SPA": "is_spa_test",
+            "AF_case": "allele_freq_case",
+            "AF_ctrl": "allele_freq_ctrl",
+            "N_case": "n_case",
+            "N_ctrl": "n_ctrl",
+            "N_case_hom": "n_case_hom",
+            "N_case_het": "n_case_het",
+            "N_ctrl_hom": "n_ctrl_hom",
+            "N_ctrl_het": "n_ctrl_het"
+          },
+          "description": "Renames SAIGE step 2 columns in gwas outputs.",
+          "hidden": true
+        },
+        "singles_col_names": {
+          "type": "object",
+          "default": {
+            "CHR": "chromosome",
+            "POS": "base_pair_location",
+            "MarkerID": "variant_id",
+            "Allele1": "other_allele",
+            "Allele2": "effect_allele",
+            "AC_Allele2": "effect_allele_count",
+            "AF_Allele2": "effect_allele_frequency",
+            "MissingRate": "missing_rate",
+            "BETA": "beta",
+            "SE": "standard_error",
+            "Tstat": "t_statistic",
+            "var": "variance",
+            "p.value": "p_value",
+            "p.value.NA": "p_value_na",
+            "Is.SPA": "is_spa_test",
+            "AF_case": "allele_freq_case",
+            "AF_ctrl": "allele_freq_ctrl",
+            "N_case": "n_case",
+            "N_ctrl": "n_ctrl",
+            "N_case_hom": "n_case_hom",
+            "N_case_het": "n_case_het",
+            "N_ctrl_hom": "n_ctrl_hom",
+            "N_ctrl_het": "n_ctrl_het",
+            "N": "n"
+          },
+          "description": "Renames SAIGE single-variant columns in exwas / PheWAS outputs.",
+          "hidden": true
+        },
+        "regions_col_names": {
+          "type": "object",
+          "default": {
+            "Region": "gene",
+            "Group": "annot",
+            "max_MAF": "max_maf",
+            "Pvalue": "p_value",
+            "Pvalue_Burden": "p_value_burden",
+            "BETA_Burden": "beta_burden",
+            "SE_Burden": "se_burden",
+            "Pvalue_SKAT": "p_value_skat",
+            "MAC": "mac",
+            "MAC_case": "mac_case",
+            "MAC_control": "mac_control",
+            "Number_rare": "rare_var_count",
+            "Number_ultra_rare": "ultrarare_var_count"
+          },
+          "description": "Renames SAIGE region (gene) columns.",
+          "hidden": true
+        },
+        "skipPostprocessingErrors": {
+          "type": "boolean",
+          "default": false,
+          "description": "Ignore failures in plot and summary steps instead of stopping the run."
+        }
+      }
+    },
+    "advanced_options": {
+      "title": "Advanced",
+      "type": "object",
+      "description": "Container paths and execution hints. Defaults match the pipeline image.",
+      "properties": {
+        "my_python": {
+          "type": "string",
+          "default": "/opt/conda/bin/python",
+          "description": "Python inside the container.",
+          "hidden": true
+        },
+        "my_bgenix": {
+          "type": "string",
+          "default": "/opt/conda/bin/bgenix",
+          "description": "bgenix inside the container.",
+          "hidden": true
+        },
+        "host": {
+          "type": "string",
+          "default": "",
+          "description": "Execution environment hint: AOU and DNAnexus switch on platform-specific steps; leave empty elsewhere.",
+          "hidden": true
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "$ref": "#/$defs/analysis_options"
+    },
+    {
+      "$ref": "#/$defs/input_options"
+    },
+    {
+      "$ref": "#/$defs/genotype_options"
+    },
+    {
+      "$ref": "#/$defs/step1_options"
+    },
+    {
+      "$ref": "#/$defs/step2_options"
+    },
+    {
+      "$ref": "#/$defs/gene_options"
+    },
+    {
+      "$ref": "#/$defs/phewas_options"
+    },
+    {
+      "$ref": "#/$defs/phewas_meta_options"
+    },
+    {
+      "$ref": "#/$defs/output_options"
+    },
+    {
+      "$ref": "#/$defs/advanced_options"
+    }
+  ]
+}

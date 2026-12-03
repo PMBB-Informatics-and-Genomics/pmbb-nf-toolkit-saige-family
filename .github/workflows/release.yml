@@ -1,0 +1,10 @@
+name: Release
+on:
+  push: {branches: [main]}
+  workflow_dispatch:
+permissions: {contents: write, pull-requests: write, checks: read, issues: write}
+jobs:
+  release:
+    uses: PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-actions/.github/workflows/release.yml@v1
+    with: {image: pennbiobank/saige}
+    secrets: inherit
