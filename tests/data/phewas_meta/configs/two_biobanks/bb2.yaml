@@ -1,0 +1,9 @@
+inherits: study.yaml
+biobank: BB2
+results_dir: ../../BB2
+cohorts:
+  AFR: BB2_AFR
+  EUR: BB2_EUR
+rename:
+  exposures: {exp_cont_local: exp_cont}
+  outcomes: {yq1_local: y_quant1}

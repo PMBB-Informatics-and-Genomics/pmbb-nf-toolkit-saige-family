@@ -1,0 +1,10 @@
+# Same as phewas_meta_two_biobanks/bb2.yaml, but this run used cont_exposure_transform = inverse_normal
+inherits: ../two_biobanks/study.yaml
+biobank: BB2
+results_dir: ../../BB2_invnorm
+cohorts:
+  AFR: BB2_AFR
+  EUR: BB2_EUR
+rename:
+  exposures: {exp_cont_local: exp_cont}
+  outcomes: {yq1_local: y_quant1}

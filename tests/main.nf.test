@@ -1,0 +1,947 @@
+// SAIGE family pipeline tests. Inputs: release assets of pmbb-nf-toolkit-test-data
+// (read by URL) and SAIGE-only fixtures in tests/data. Checks live in tests/lib/SaigeChecks.groovy.
+// Tests tagged "core" run on every PR; the rest run with the extended-tests label or by hand.
+// Cases and checks are ported from the dev repo's unit_tests/ (configs/<case> = test name).
+nextflow_pipeline {
+    name "saige-family end to end"
+    script "../main.nf"
+
+    test("core: gwas on the test profile (PLINK1, no GRM)") {
+        tag "core"
+        config "./test_profile.config"
+        when { params { outdir = "$outputDir" } }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 1, 'p_value') }
+                // 3 cohorts x 2 phenotypes
+                assert SaigeChecks.find("$outputDir", '*.gwas.filtered.saige.csv').size() == 6
+            }
+    }
+
+    test("core: exwas (PLINK1 exome, no GRM)") {
+        tag "core"
+        when {
+            params {
+                analysis = 'exwas'
+                outdir = "$outputDir"
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.csv"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                gene_location_file = "$projectDir/tests/data/gene/test_data_gene_loc_more_rare_vars.txt"
+                min_vars_for_GRM = '50'
+                min_rare_vars_for_GRM = '30'
+                pruning_r2_for_GRM = '0.99'
+                id_col = "IID"
+                cohort_list = ["POP1", "POP2", "POP3"]
+                sex_strat_cohort_list = ["POP3"]
+                chromosome_list = ["1", "2"]
+                bin_pheno_list = ["y_binary"]
+                quant_pheno_list = ["y_quantitative"]
+                cat_covars = ["x2"]
+                cont_covars = ["x1"]
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["x1"]
+                min_bin_cases = 1
+                min_quant_n = 1
+                use_sparse_GRM = false
+                exome_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/nfam_100_nindep_0_step1_includeMoreRareVariants_poly_22chr_random1000"
+                group_file_prefix = "$projectDir/tests/data/group_files/group_new_rsid_rare_vars_chr"
+                maf = 0.001
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 0.5
+                grouptest_maf = "0.0001,0.001,0.01"
+                grouptest_annotation = "lof,missense,lof;missense"
+                use_firth = false
+                firth_cutoff = 0.1
+                burden_only = false
+                use_weighted_group_test = false
+                LOCO = "FALSE"
+                p_cutoff_summarize = 1.0
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.exwas_regions.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['gene', 'p_value', 'p_value_burden'], 1, 'p_value') }
+        }
+    }
+
+    test("gwas_plink1_grm") {
+        when {
+            params {
+                analysis = 'gwas'
+                outdir = "$outputDir"
+                ftype = "PLINK1"
+                min_vars_for_GRM = '1000'
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.csv"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                use_sparse_GRM = true
+                step1_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/nfam_100_nindep_0_step1_includeMoreRareVariants_poly"
+                step1_sparse_grm = "$projectDir/tests/data/grm/sparseGRM_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx"
+                step1_sparse_grm_samples = "$projectDir/tests/data/grm/sparseGRM_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx.sampleIDs.txt"
+                step2_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.chr"
+                id_col = "IID"
+                cohort_list = ["POP1", "POP2", "POP3"]
+                sex_strat_cohort_list = ["POP3"]
+                chromosome_list = ["1", "2"]
+                bin_pheno_list = ["y_binary"]
+                quant_pheno_list = ["y_quantitative"]
+                cat_covars = ["x2"]
+                cont_covars = ["x1"]
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["x1"]
+                sex_specific_pheno_file = null
+                min_bin_cases = 1
+                min_quant_n = 1
+                maf = 0.01
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 40
+                firth_cutoff = 0.1
+                LOCO = "FALSE"
+                inverseNormalize = "TRUE"
+                minInfo = 0
+                isImputed = "FALSE"
+                p_cutoff_summarize = 1.0
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 1, 'p_value') }
+        }
+    }
+
+    test("gwas_plink2_no_grm") {
+        when {
+            params {
+                analysis = 'gwas'
+                outdir = "$outputDir"
+                ftype = "PLINK2"
+                min_vars_for_GRM = '1000'
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.csv"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                use_sparse_GRM = false
+                step1_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/nfam_100_nindep_0_step1_includeMoreRareVariants_poly"
+                step2_pgen_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.chr"
+                id_col = "IID"
+                cohort_list = ["POP1", "POP2", "POP3"]
+                sex_strat_cohort_list = ["POP3"]
+                chromosome_list = ["1", "2"]
+                bin_pheno_list = ["y_binary"]
+                quant_pheno_list = ["y_quantitative"]
+                cat_covars = ["x2"]
+                cont_covars = ["x1"]
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["x1"]
+                sex_specific_pheno_file = null
+                min_bin_cases = 1
+                min_quant_n = 1
+                maf = 0.01
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 40
+                firth_cutoff = 0.1
+                LOCO = "FALSE"
+                inverseNormalize = "TRUE"
+                minInfo = 0
+                isImputed = "FALSE"
+                p_cutoff_summarize = 1.0
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 1, 'p_value') }
+        }
+    }
+
+    test("gwas_bgen_no_grm") {
+        when {
+            params {
+                analysis = 'gwas'
+                outdir = "$outputDir"
+                ftype = "BGEN"
+                use_sparse_GRM = false
+                min_vars_for_GRM = '50'
+                pruning_r2_for_GRM = '0.99'
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.csv"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                step1_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr"
+                step2_bgen_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.chr"
+                bgen_samplefile = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.sample"
+                id_col = "IID"
+                cohort_list = ["POP1", "POP2", "POP3"]
+                sex_strat_cohort_list = ["POP3"]
+                chromosome_list = ["1", "2"]
+                bin_pheno_list = ["y_binary"]
+                quant_pheno_list = ["y_quantitative"]
+                cat_covars = ["x2"]
+                cont_covars = ["x1"]
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["x1"]
+                sex_specific_pheno_file = null
+                min_bin_cases = 1
+                min_quant_n = 1
+                maf = 0.001
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 40
+                firth_cutoff = 0.1
+                LOCO = "FALSE"
+                inverseNormalize = "TRUE"
+                minInfo = 0.3
+                isImputed = "TRUE"
+                p_cutoff_summarize = 1.0
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 1, 'p_value') }
+        }
+    }
+
+    test("gwas_plink1_chunking") {
+        when {
+            params {
+                analysis = 'gwas'
+                outdir = "$outputDir"
+                ftype = "PLINK1"
+                min_vars_for_GRM = '1000'
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.csv"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                use_sparse_GRM = false
+                step1_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/nfam_100_nindep_0_step1_includeMoreRareVariants_poly"
+                enable_chunking = true
+                chunks_manifest = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/chunks_manifest.tsv"
+                id_col = "IID"
+                cohort_list = ["POP1", "POP2", "POP3"]
+                sex_strat_cohort_list = ["POP3"]
+                chromosome_list = ["1", "2"]
+                bin_pheno_list = ["y_binary"]
+                quant_pheno_list = ["y_quantitative"]
+                cat_covars = ["x2"]
+                cont_covars = ["x1"]
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["x1"]
+                sex_specific_pheno_file = null
+                min_bin_cases = 1
+                min_quant_n = 1
+                maf = 0.01
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 40
+                firth_cutoff = 0.1
+                LOCO = "FALSE"
+                inverseNormalize = "TRUE"
+                minInfo = 0
+                isImputed = "FALSE"
+                p_cutoff_summarize = 1.0
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 1, 'p_value') }
+        }
+    }
+
+    test("gwas_plink1_alt_major (allele-flip pairs agree)") {
+        when {
+            params {
+                analysis = 'gwas'
+                outdir = "$outputDir"
+                ftype = "PLINK1"
+                min_vars_for_GRM = '1000'
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.csv"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                use_sparse_GRM = false
+                step1_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/nfam_100_nindep_0_step1_includeMoreRareVariants_poly"
+                step2_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr_flip.chr"
+                id_col = "IID"
+                cohort_list = ["POP1", "POP2", "POP3"]
+                sex_strat_cohort_list = ["POP3"]
+                chromosome_list = ["1", "2"]
+                bin_pheno_list = ["y_binary"]
+                quant_pheno_list = ["y_quantitative"]
+                cat_covars = ["x2"]
+                cont_covars = ["x1"]
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["x1"]
+                sex_specific_pheno_file = null
+                min_bin_cases = 1
+                min_quant_n = 1
+                maf = 0.01
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 40
+                firth_cutoff = 0.1
+                LOCO = "FALSE"
+                inverseNormalize = "TRUE"
+                minInfo = 0
+                isImputed = "FALSE"
+                p_cutoff_summarize = 1.0
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 1, 'p_value') }
+                // SAIGE #206 guard: X and X_flip agree on p-value and variance, BETA negated
+                assert SaigeChecks.checkFlipPairs("$outputDir") > 0
+        }
+    }
+
+    test("exwas_plink1_chr_sep") {
+        when {
+            params {
+                analysis = 'exwas'
+                outdir = "$outputDir"
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.csv"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                gene_location_file = "$projectDir/tests/data/gene/test_data_gene_loc.txt"
+                id_col = "IID"
+                cohort_list = ["POP1", "POP2", "POP3"]
+                sex_strat_cohort_list = ["POP3"]
+                chromosome_list = ["1", "2"]
+                bin_pheno_list = ["y_binary"]
+                quant_pheno_list = ["y_quantitative"]
+                cat_covars = ["x2"]
+                cont_covars = ["x1"]
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["x1"]
+                min_vars_for_GRM = '50'
+                min_rare_vars_for_GRM = '30'
+                pruning_r2_for_GRM = '0.99'
+                min_bin_cases = 1
+                min_quant_n = 1
+                use_sparse_GRM = false
+                step1_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/nfam_100_nindep_0_step1_includeMoreRareVariants_poly_22chr_random1000"
+                step2_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.chr"
+                group_file_prefix = "$projectDir/tests/data/group_files/group_new_snpid.chr"
+                maf = 0.001
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 0.5
+                grouptest_maf = "0.0001,0.001,0.01"
+                grouptest_annotation = "lof,missense,lof;missense"
+                use_firth = false
+                firth_cutoff = 0.1
+                burden_only = false
+                use_weighted_group_test = false
+                LOCO = "FALSE"
+                p_cutoff_summarize = 1.0
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.exwas_regions.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['gene', 'p_value', 'p_value_burden'], 1, 'p_value') }
+        }
+    }
+
+    test("exwas_plink1_missing_data") {
+        when {
+            params {
+                analysis = 'exwas'
+                outdir = "$outputDir"
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples_POP2_binary_all_missing.csv"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                gene_location_file = "$projectDir/tests/data/gene/test_data_gene_loc_more_rare_vars.txt"
+                min_vars_for_GRM = '50'
+                min_rare_vars_for_GRM = '30'
+                pruning_r2_for_GRM = '0.99'
+                id_col = "IID"
+                cohort_list = ["POP1", "POP2", "POP3"]
+                sex_strat_cohort_list = ["POP3"]
+                chromosome_list = ["1", "2"]
+                bin_pheno_list = ["y_binary"]
+                quant_pheno_list = ["y_quantitative"]
+                cat_covars = ["x2"]
+                cont_covars = ["x1"]
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["x1"]
+                min_bin_cases = 1
+                min_quant_n = 1
+                use_sparse_GRM = false
+                exome_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/nfam_100_nindep_0_step1_includeMoreRareVariants_poly_22chr_random1000"
+                group_file_prefix = "$projectDir/tests/data/group_files/group_new_rsid_rare_vars_chr"
+                maf = 0.001
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 0.5
+                grouptest_maf = "0.0001,0.001,0.01"
+                grouptest_annotation = "lof,missense,lof;missense"
+                use_firth = false
+                firth_cutoff = 0.1
+                burden_only = false
+                use_weighted_group_test = false
+                LOCO = "FALSE"
+                p_cutoff_summarize = 1.0
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.exwas_regions.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['gene', 'p_value', 'p_value_burden'], 1, 'p_value') }
+                // POP2 has y_binary all missing: reported with N_ANALYZED 0, and the plots still run
+                def excl = SaigeChecks.table(java.nio.file.Paths.get("$outputDir", 'Summary', 'sample_exclusion_summary.csv'))
+                assert excl.rows.find { it.COHORT == 'POP2' && it.PHENO == 'y_binary' }?.N_ANALYZED == '0'
+                SaigeChecks.requireFiles("$outputDir", 'y_binary.barplots.png')
+        }
+    }
+
+    test("sgate_plink1_grm") {
+        when {
+            params {
+                analysis = 'gwas'
+                outdir = "$outputDir"
+                ftype = "PLINK1"
+                min_vars_for_GRM = '2000'
+                use_sparse_GRM = true
+                step1_sparse_grm = "$projectDir/tests/data/grm/sparseGRM_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx"
+                step1_sparse_grm_samples = "$projectDir/tests/data/grm/sparseGRM_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx.sampleIDs.txt"
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples_survival_with_quant.txt"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                step1_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/nfam_100_nindep_0_step1_includeMoreRareVariants_poly"
+                step2_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.chr"
+                step2_bgen_prefix = ""
+                bgen_samplefile = ""
+                cat_covars = []
+                cont_covars = ["X"]
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["X"]
+                min_bin_cases = null
+                min_quant_n = null
+                min_survival_cases = null
+                p_cutoff_summarize = 1.0
+                id_col = "IND_ID"
+                maf = 0.01
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 40
+                firth_cutoff = 0.1
+                LOCO = "FALSE"
+                inverseNormalize = "TRUE"
+                gene_location_file = "/app/NCBI.gene.loc"
+                cohort_list = ["POP1", "POP2", "POP3"]
+                sex_strat_cohort_list = ["POP2", "POP3"]
+                bin_pheno_list = []
+                quant_pheno_list = ["y_quantitative"]
+                survival_pheno_list = ["casecontrol"]
+                event_time_col = "survTime"
+                event_time_bin = 1/365
+                sex_specific_pheno_file = null
+                chromosome_list = ["1", "2"]
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 1, 'p_value') }
+        }
+    }
+
+    test("sgate_bgen_no_grm") {
+        when {
+            params {
+                analysis = 'gwas'
+                outdir = "$outputDir"
+                ftype = "BGEN"
+                use_sparse_GRM = false
+                min_vars_for_GRM = '50'
+                pruning_r2_for_GRM = '0.99'
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples_survival_with_binary.txt"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                step1_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr"
+                step2_plink_prefix = ""
+                step2_bgen_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.chr"
+                bgen_samplefile = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.sample"
+                cat_covars = []
+                cont_covars = ["X"]
+                min_bin_cases = null
+                min_quant_n = null
+                min_survival_cases = 50
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["X"]
+                p_cutoff_summarize = 1.0
+                id_col = "IND_ID"
+                maf = 0.001
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 40
+                firth_cutoff = 0.1
+                LOCO = "FALSE"
+                inverseNormalize = "TRUE"
+                gene_location_file = "/app/NCBI.gene.loc"
+                cohort_list = ["POP1", "POP2", "POP3"]
+                sex_strat_cohort_list = ["POP2", "POP3"]
+                bin_pheno_list = ["x_binary"]
+                quant_pheno_list = []
+                survival_pheno_list = ["casecontrol"]
+                event_time_col = "survTime"
+                event_time_bin = 1/365
+                sex_specific_pheno_file = null
+                chromosome_list = ["1", "2"]
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 1, 'p_value') }
+        }
+    }
+
+    test("sgbp_plink1_grm") {
+        when {
+            params {
+                analysis = 'gene_phewas'
+                outdir = "$outputDir"
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.csv"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                sex_specific_pheno_file = null
+                bin_pheno_list = ["y_binary"]
+                quant_pheno_list = ["y_quantitative"]
+                gene_list_file = "$projectDir/tests/data/gene/gene_list_two_genes.txt"
+                id_col = "IID"
+                min_bin_cases = 1
+                min_quant_n = 1
+                min_vars_for_GRM = '2000'
+                cohort_list = ["POP1", "POP2", "POP3"]
+                sex_strat_cohort_list = ["POP3"]
+                cat_covars = ["x2"]
+                cont_covars = ["x1"]
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["x1"]
+                chromosome_list = ["1", "2"]
+                use_sparse_GRM = true
+                step1_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/nfam_100_nindep_0_step1_includeMoreRareVariants_poly"
+                step1_sparse_grm = "$projectDir/tests/data/grm/sparseGRM_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx"
+                step1_sparse_grm_samples = "$projectDir/tests/data/grm/sparseGRM_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx.sampleIDs.txt"
+                exome_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr"
+                group_file_prefix = "$projectDir/tests/data/group_files/group_new_snpid.chr"
+                gene_location_file = "$projectDir/tests/data/gene/test_data_gene_loc.txt"
+                pheno_descriptions_file = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_descriptions_categories.csv"
+                p_cutoff_summarize = 1.0
+                maf = 0.01
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 0.5
+                grouptest_maf = "0.0001,0.001,0.01"
+                grouptest_annotation = "lof,missense,lof;missense"
+                use_firth = false
+                firth_cutoff = 0.1
+                burden_only = false
+                use_weighted_group_test = false
+                LOCO = "FALSE"
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.gene_phewas_regions.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['gene', 'p_value', 'p_value_burden'], 1, 'p_value') }
+        }
+    }
+
+    test("sgbp_bgen_no_grm") {
+        when {
+            params {
+                analysis = 'gene_phewas'
+                outdir = "$outputDir"
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.csv"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                sex_specific_pheno_file = null
+                bin_pheno_list = ["y_binary"]
+                quant_pheno_list = ["y_quantitative"]
+                gene_list_file = "$projectDir/tests/data/gene/gene_list.txt"
+                id_col = "IID"
+                min_bin_cases = 1
+                min_quant_n = 1
+                min_vars_for_GRM = '50'
+                min_rare_vars_for_GRM = '30'
+                pruning_r2_for_GRM = '0.9999'
+                cohort_list = ["POP1", "POP2", "POP3"]
+                sex_strat_cohort_list = ["POP3"]
+                cat_covars = ["x2"]
+                cont_covars = ["x1"]
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["x1"]
+                chromosome_list = ["1", "2"]
+                use_sparse_GRM = false
+                exome_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/nfam_100_nindep_0_step1_includeMoreRareVariants_poly_22chr_random1000"
+                group_file_prefix = "$projectDir/tests/data/group_files/group_new_rsid_rare_vars_chr"
+                gene_location_file = "$projectDir/tests/data/gene/test_data_gene_loc_more_rare_vars.txt"
+                pheno_descriptions_file = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_descriptions_categories.csv"
+                p_cutoff_summarize = 1.0
+                maf = 0.001
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 0.5
+                grouptest_maf = "0.0001,0.001,0.01"
+                grouptest_annotation = "lof,missense,lof;missense"
+                use_firth = false
+                firth_cutoff = 0.1
+                burden_only = false
+                use_weighted_group_test = false
+                LOCO = "FALSE"
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.gene_phewas_regions.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['gene', 'p_value', 'p_value_burden'], 1, 'p_value') }
+        }
+    }
+
+    test("svp_plink1_grm") {
+        when {
+            params {
+                analysis = 'variant_phewas'
+                outdir = "$outputDir"
+                min_vars_for_GRM = '2000'
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.csv"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                bin_pheno_list = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.bin_pheno_list_file.txt"
+                quant_pheno_list = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.quant_pheno_list_file.txt"
+                pheno_descriptions_file = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_descriptions_categories.x1_x2.csv"
+                sex_specific_pheno_file = null
+                ftype = "PLINK1"
+                step1_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/nfam_100_nindep_0_step1_includeMoreRareVariants_poly"
+                step2_bgen_prefix = ""
+                samplefile = ""
+                snplist = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/test_svp_snplist.txt"
+                step2_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.chr"
+                group_file_prefix = ""
+                cat_covars = ["x2"]
+                cont_covars = ["x1"]
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["x1"]
+                p_cutoff_summarize = 1.0
+                id_col = "IID"
+                min_bin_cases = 1
+                min_quant_n = 1
+                maf = 0.01
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 0.5
+                grouptest_maf = "0.01"
+                grouptest_annotation = "pLoF,damaging_missense,other_missense,synonymous,pLoF;damaging_missense,pLoF;damaging_missense;other_missense;synonymous"
+                use_firth = "TRUE"
+                firth_cutoff = 0.1
+                LOCO = "FALSE"
+                cohort_list = ["POP1", "POP2", "POP3"]
+                sex_strat_cohort_list = ["POP3"]
+                chromosome_list = ["1"]
+                use_sparse_GRM = true
+                step1_sparse_grm = "$projectDir/tests/data/grm/sparseGRM_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx"
+                step1_sparse_grm_samples = "$projectDir/tests/data/grm/sparseGRM_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx.sampleIDs.txt"
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.variant_phewas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 1, 'p_value') }
+        }
+    }
+
+    test("svp_bgen_no_grm") {
+        when {
+            params {
+                analysis = 'variant_phewas'
+                outdir = "$outputDir"
+                min_vars_for_GRM = '2000'
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.csv"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                bin_pheno_list = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.bin_pheno_list_file.txt"
+                quant_pheno_list = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.quant_pheno_list_file.txt"
+                pheno_descriptions_file = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_descriptions_categories.x1_x2.csv"
+                sex_specific_pheno_file = null
+                ftype = "BGEN"
+                step1_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/nfam_100_nindep_0_step1_includeMoreRareVariants_poly"
+                step2_bgen_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.chr"
+                bgen_samplefile = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.sample"
+                snplist = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/test_svp_snplist.txt"
+                step2_plink_prefix = ""
+                group_file_prefix = ""
+                cat_covars = ["x2"]
+                cont_covars = ["x1"]
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["x1"]
+                p_cutoff_summarize = 1.0
+                id_col = "IID"
+                min_bin_cases = 1
+                min_quant_n = 1
+                maf = 0.01
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 0.5
+                grouptest_maf = "0.01"
+                grouptest_annotation = "pLoF,damaging_missense,other_missense,synonymous,pLoF;damaging_missense,pLoF;damaging_missense;other_missense;synonymous"
+                use_firth = "TRUE"
+                firth_cutoff = 0.1
+                LOCO = "FALSE"
+                cohort_list = ["POP1", "POP2", "POP3"]
+                sex_strat_cohort_list = ["POP3"]
+                chromosome_list = ["1"]
+                use_sparse_GRM = false
+                step1_sparse_grm = ""
+                step1_sparse_grm_samples = ""
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.variant_phewas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 1, 'p_value') }
+        }
+    }
+
+    test("svp_exposure_bgen_no_grm (exposure mode)") {
+        when {
+            params {
+                analysis = 'variant_phewas'
+                outdir = "$outputDir"
+                min_vars_for_GRM = '50'
+                pruning_r2_for_GRM = '0.99'
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples_with_exposures.csv"
+                bin_exposure_list = ["exp_bin", "exp_bin2", "y_binary", "exp_bin3", "exp_bin4"]
+                cont_exposure_list = ["exp_cont", "y_quantitative"]
+                cont_exposure_transform = "none"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                bin_pheno_list = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.bin_pheno_list_file.txt"
+                quant_pheno_list = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.quant_pheno_list_file.txt"
+                pheno_descriptions_file = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_descriptions_categories.x1_x2.csv"
+                sex_specific_pheno_file = null
+                ftype = "BGEN"
+                step1_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr"
+                step2_bgen_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.chr"
+                bgen_samplefile = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.sample"
+                snplist = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/test_svp_snplist.txt"
+                step2_plink_prefix = ""
+                group_file_prefix = ""
+                cat_covars = ["x2"]
+                cont_covars = ["x1"]
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["x1"]
+                p_cutoff_summarize = 1.0
+                id_col = "IID"
+                min_bin_cases = 1
+                min_quant_n = 1
+                maf = 0.001
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 0.5
+                grouptest_maf = "0.01"
+                grouptest_annotation = "pLoF,damaging_missense,other_missense,synonymous,pLoF;damaging_missense,pLoF;damaging_missense;other_missense;synonymous"
+                use_firth = "TRUE"
+                firth_cutoff = 0.1
+                LOCO = "FALSE"
+                cohort_list = ["POP1", "POP3"]
+                sex_strat_cohort_list = ["POP3"]
+                chromosome_list = ["1"]
+                use_sparse_GRM = false
+                step1_sparse_grm = ""
+                step1_sparse_grm_samples = ""
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                SaigeChecks.requireFiles("$outputDir", '*.variant_phewas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 1, 'p_value') }
+                SaigeChecks.requireFiles("$outputDir", 'exposures.chr1.bgen')
+                ['exp_bin', 'exp_cont', 'exp_bin2'].each { e ->
+                    def f = SaigeChecks.requireFiles("$outputDir", "POP1__${e}.chr1.variant_phewas.filtered.saige.csv")
+                    SaigeChecks.checkTable(f[0], ['exposure', 'exposure_type', 'exposure_scale', 'variant_id', 'beta'], 1)
+                }
+                SaigeChecks.requireFiles("$outputDir/Plots", 'POP1__exp_bin.manhattan_plot_variant_exp_bin.png')
+                SaigeChecks.requireFiles("$outputDir/Plots", 'POP3__exp_bin4.manhattan_plot_variant_exp_bin4.png')
+                // exposures with identical samples share a model cohort: exp_cont -> exp_bin2, exp_bin3 -> y_binary
+                def groups = path("$outputDir/Exposure_Genotypes/exposure_model_groups.csv").readLines()
+                ['POP1', 'POP3'].each { c ->
+                    [['exp_cont', 'exp_bin2'], ['exp_bin3', 'y_binary']].each { member, model ->
+                        assert groups.contains("${c}__${member},${c}__${model},${member}".toString())
+                        SaigeChecks.requireFiles("$outputDir/${c}__${model}/Saige_Step1", '*.rda')
+                        assert !SaigeChecks.find("$outputDir/${c}__${member}", '*.rda')
+                    }
+                    // an outcome that is also an exposure is not tested against itself
+                    def sumstats = { e -> SaigeChecks.table(java.nio.file.Paths.get("$outputDir", "${c}__${e}", 'Sumstats', "${c}__${e}.chr1.variant_phewas.filtered.saige.csv")).rows*.phenotype }
+                    assert !('y_binary' in sumstats('y_binary'))
+                    assert 'y_binary' in sumstats('exp_bin3')
+                    assert !('y_quantitative' in sumstats('y_quantitative'))
+                    assert 'y_binary' in sumstats('y_quantitative')
+                }
+        }
+    }
+
+    test("phewas_meta_two_biobanks") {
+        when {
+            params {
+                analysis = 'phewas_meta'
+                outdir = "$outputDir"
+                biobank_yamls = [
+        "$projectDir/tests/data/phewas_meta/configs/two_biobanks/bb1.yaml",
+        "$projectDir/tests/data/phewas_meta/configs/two_biobanks/bb2.yaml",
+    ]
+                analyses = [
+        'ALL'     : ['BB1_POP1', 'BB1_POP2', 'BB2_AFR', 'BB2_EUR'],
+        
+        'AFR_only': ['BB2_AFR'],
+    ]
+                p_cutoff_summarize = 1.0
+                min_meta_studies = 2
+                meta_p_col = 'p_ivw'
+                test_id_cols = ['exposure', 'outcome']
+                pheno_descriptions_file = "$projectDir/tests/data/phewas_meta/pheno_descriptions.csv"
+            }
+        }
+        then {
+                assert workflow.success
+                def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
+                assert m.io_standard == 'v0'
+                def all = "$outputDir/Meta_Sumstats/ALL"
+                ['ALL.phewas_meta.tsv.gz', 'ALL.phewas_meta.filtered.csv', 'ALL.phewas_meta.effects.tsv.gz', 'ALL.phewas_meta.plot_input.tsv.gz'].each {
+                    SaigeChecks.requireFiles(all, it)
+                }
+                SaigeChecks.requireFiles("$outputDir/Harmonized", 'BB1_POP1.harmonized.tsv.gz')
+                def got = java.nio.file.Paths.get(all, 'ALL.phewas_meta.tsv.gz')
+                assert SaigeChecks.checkMetaMatchesExpected(got, java.nio.file.Paths.get("$projectDir/tests/data/phewas_meta/expected_meta.tsv"), 'ALL') > 0
+                def pairs = SaigeChecks.table(got).rows.collect { [it.exposure, it.outcome] }
+                assert !(['exp_bin', 'exp_bin'] in pairs)
+                assert !pairs.any { it[0] == 'exp_cont_local' || it[1] == 'yq1_local' }
+                def log = SaigeChecks.table(java.nio.file.Paths.get("$outputDir", 'Summary', 'phewas_meta_harmonization_log.csv')).rows
+                ['renamed', 'missing_file', 'empty_file', 'dropped_self_test', 'dropped_not_in_study'].each { a -> assert log.any { it.action == a } : "no ${a} in harmonization log" }
+                SaigeChecks.requireFiles("$outputDir/Plots", 'ALL.phewas_plot.exp_bin.png')
+                SaigeChecks.requireFiles("$outputDir/Plots", 'ALL.forest.exp_bin.*.png')
+                SaigeChecks.requireFiles("$outputDir", 'PheWAS_Meta_Report.zip')
+                SaigeChecks.requireFiles("$outputDir/Meta_Sumstats/AFR_only", 'AFR_only.phewas_meta.tsv.gz')
+                assert !SaigeChecks.table(java.nio.file.Paths.get("$outputDir", 'Summary', 'phewas_meta_all_suggestive.csv')).rows.any { it.analysis == 'AFR_only' }
+        }
+    }
+
+    test("phewas_meta fails on a transform mismatch") {
+        when {
+            params {
+                analysis = 'phewas_meta'
+                outdir = "$outputDir"
+                biobank_yamls = [
+        "$projectDir/tests/data/phewas_meta/configs/two_biobanks/bb1.yaml",
+        "$projectDir/tests/data/phewas_meta/configs/transform_mismatch/bb2.yaml",
+    ]
+                analyses = ['ALL': ['BB1_POP1', 'BB1_POP2', 'BB2_AFR', 'BB2_EUR']]
+                p_cutoff_summarize = 1.0
+                min_meta_studies = 2
+                pheno_descriptions_file = null
+            }
+        }
+        then {
+            assert workflow.failed
+            assert (workflow.stdout + workflow.stderr).join('\n').contains('cont_exposure_transform mismatch') || path("$launchDir/.nextflow.log").text.contains('cont_exposure_transform mismatch')
+        }
+    }
+
+    test("phewas_meta fails on an undefined cohort label") {
+        when {
+            params {
+                analysis = 'phewas_meta'
+                outdir = "$outputDir"
+                biobank_yamls = [
+        "$projectDir/tests/data/phewas_meta/configs/two_biobanks/bb1.yaml",
+        "$projectDir/tests/data/phewas_meta/configs/two_biobanks/bb2.yaml",
+    ]
+                analyses = ['ALL': ['BB1_POP1', 'BB1_POP2', 'BB2_AFR', 'BB3_X']]
+                p_cutoff_summarize = 1.0
+                min_meta_studies = 2
+                pheno_descriptions_file = null
+            }
+        }
+        then {
+            assert workflow.failed
+            assert (workflow.stdout + workflow.stderr).join('\n').contains('BB3_X') || path("$launchDir/.nextflow.log").text.contains('BB3_X')
+        }
+    }
+
+    test("phewas_meta fails on a missing run cohort") {
+        when {
+            params {
+                analysis = 'phewas_meta'
+                outdir = "$outputDir"
+                biobank_yamls = [
+        "$projectDir/tests/data/phewas_meta/configs/two_biobanks/bb1.yaml",
+        "$projectDir/tests/data/phewas_meta/configs/missing_cohort/bb2.yaml",
+    ]
+                analyses = ['ALL': ['BB1_POP1', 'BB1_POP2', 'BB2_AFR', 'BB2_EUR']]
+                allow_missing_cohorts = false
+                p_cutoff_summarize = 1.0
+                min_meta_studies = 2
+                pheno_descriptions_file = null
+            }
+        }
+        then {
+            assert workflow.failed
+            assert (workflow.stdout + workflow.stderr).join('\n').contains('EURR') || path("$launchDir/.nextflow.log").text.contains('EURR')
+        }
+    }
+}

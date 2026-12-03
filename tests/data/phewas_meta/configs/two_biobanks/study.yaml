@@ -1,0 +1,7 @@
+# Shared study file: canonical exposure / outcome names and the continuous-exposure transform every run must match
+cont_exposure_transform: none
+exposures:
+  exp_bin: binary
+  exp_cont: continuous
+  exp__dbl: binary
+outcomes: [y_bin1, y_bin2, "008", y_quant1, y_quant2, exp_bin]

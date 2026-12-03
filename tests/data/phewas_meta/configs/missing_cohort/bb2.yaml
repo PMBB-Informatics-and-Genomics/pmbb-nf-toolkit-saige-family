@@ -1,0 +1,11 @@
+# Same as phewas_meta_two_biobanks/bb2.yaml, but run cohort EUR is typo'd as EURR: no EURR__* sumstats exist,
+# so the run must fail before any task is submitted (allow_missing_cohorts = false)
+inherits: ../two_biobanks/study.yaml
+biobank: BB2
+results_dir: ../../BB2
+cohorts:
+  AFR: BB2_AFR
+  EURR: BB2_EUR
+rename:
+  exposures: {exp_cont_local: exp_cont}
+  outcomes: {yq1_local: y_quant1}

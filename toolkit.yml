@@ -1,0 +1,8 @@
+display_name: SAIGE family
+category: association   # phenotyping | association | meta-analysis | prs | annotation | heritability | post-gwas
+description: SAIGE GWAS, SAIGE-GATE survival, ExWAS gene tests, gene and variant PheWAS, and PheWAS meta-analysis in one pipeline.
+image: pennbiobank/saige
+platforms_tested: [local-docker]
+io_standard: v0
+doi: null
+zenodo_concept_id: null

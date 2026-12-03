@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+title: pmbb-nf-toolkit-saige-family
+message: If you use this pipeline, please cite it using the DOI in the README.
+authors:
+  - family-names: Rodriguez
+    given-names: Zachary
+    affiliation: University of Pennsylvania
+repository-code: https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family
+license: MIT

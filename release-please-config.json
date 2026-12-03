@@ -1,0 +1,15 @@
+{
+  "release-type": "simple",
+  "bump-minor-pre-major": true,
+  "include-v-in-tag": true,
+  "include-component-in-tag": false,
+  "initial-version": "0.1.0",
+  "packages": {
+    ".": {
+      "package-name": "pmbb-nf-toolkit-saige-family",
+      "extra-files": [
+        "nextflow.config"
+      ]
+    }
+  }
+}
