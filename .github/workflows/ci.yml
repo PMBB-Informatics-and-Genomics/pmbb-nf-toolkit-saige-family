@@ -14,5 +14,6 @@ jobs:
     uses: PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-actions/.github/workflows/ci.yml@v1
     with:
       image: pennbiobank/saige
+      pytest: true
       extended: ${{ github.event_name == 'schedule' || inputs.extended == true || contains(github.event.pull_request.labels.*.name, 'extended-tests') }}
     secrets: inherit

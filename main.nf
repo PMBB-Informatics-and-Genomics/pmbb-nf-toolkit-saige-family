@@ -36,7 +36,9 @@ def requiredFor(String analysis) {
     def step2ByFtype = [PLINK1: ['step2_plink_prefix'], PLINK2: ['step2_pgen_prefix'], BGEN: ['step2_bgen_prefix', 'bgen_samplefile']]
     switch (analysis) {
         case ['gwas', 'variant_phewas']:
-            return assoc + ['ftype', 'step1_plink_prefix'] + (step2ByFtype[params.ftype] ?: [])
+            // with chunking, chunks_manifest names the step 2 files
+            def step2 = params.enable_chunking ? [] : (step2ByFtype[params.ftype] ?: [])
+            return assoc + ['ftype', 'step1_plink_prefix'] + step2
         case ['exwas', 'gene_phewas']:
             def geno = params.exome_plink_prefix ? [] : ['step1_plink_prefix', 'step2_plink_prefix']
             return assoc + ['group_file_prefix', 'grouptest_maf', 'grouptest_annotation'] + geno

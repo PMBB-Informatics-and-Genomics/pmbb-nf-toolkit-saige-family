@@ -144,7 +144,7 @@ SAIGE step 2 settings shared by all association analyses.
 |---|---|---|---|---|
 | `--min_maf` | number | `0` |  | Minimum MAF for a tested variant. |
 | `--min_mac` | number | `40` |  | Minimum MAC for a tested variant. |
-| `--use_firth` | boolean | `false` |  | Firth correction for binary traits below firth_cutoff. |
+| `--use_firth` | boolean | `false` |  | Firth correction for gene-based burden tests below firth_cutoff (exwas, gene_phewas; needs burden_only). Single-variant tests (gwas, variant_phewas) always use Firth below firth_cutoff. |
 | `--firth_cutoff` | number | `0.1` |  | P-value below which Firth is applied. |
 | `--is_noadjCov` | boolean | `false` |  | Passed to step 2 as --is_noadjCov. Keep false: SAIGE 1.4.5-1.5.2 default TRUE deflates p-values when the effect allele is major (saigegit/SAIGE#206). |
 
