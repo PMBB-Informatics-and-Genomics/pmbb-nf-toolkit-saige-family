@@ -267,7 +267,7 @@ Step 2 tests each target variant for association across all phenotypes using the
 |-----------|---------|-------------|
 | `min_mac` | `0.5` | Minimum minor allele count for a variant to be tested. |
 | `min_maf` | `0` | Minimum minor allele frequency for a variant to be tested. |
-| `use_firth` | `”TRUE”` | Whether to use Firth logistic regression as a fallback for small p-values in binary traits. |
+| `use_firth` | n/a | Not used by single-variant tests: Firth is always applied below `firth_cutoff`. `use_firth` (boolean) applies to gene-based tests only. |
 | `firth_cutoff` | `0.1` | P-value threshold below which Firth regression is applied. |
 | `grouptest_annotation` | *(see config)* | Comma-separated annotation groups for gene-based tests (if using group tests alongside single-variant tests). |
 | `grouptest_maf` | `”0.01”` | Comma-separated MAF cutoffs for gene burden tests. |
