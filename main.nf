@@ -4,13 +4,13 @@
  *
  * One entry point for the SAIGE analyses. Pick one with --analysis:
  *   gwas            single-variant association (SAIGE-GATE survival when survival_pheno_list is set)
- *   exwas           gene-based tests (burden / SKAT / SKAT-O) on exome data
- *   gene_phewas     gene-based tests across many phenotypes, for a gene list
+ *   exwas           gene-based tests (burden / SKAT / SKAT-O) on exome data;
+ *                   --output_mode phewas runs a gene-based PheWAS for a gene list
  *   variant_phewas  single-variant tests across many phenotypes (optional exposure mode)
  *   phewas_meta     meta-analysis of variant_phewas exposure-mode runs from several biobanks
  *
- * During 0.x, exwas + gene_phewas and gwas + variant_phewas are merged into one
- * analysis each (spec P29). See CLAUDE.md.
+ * --output_mode (association | phewas) picks the merge grouping, plots and report
+ * (spec P29). See CLAUDE.md.
  */
 
 nextflow.enable.dsl = 2
@@ -18,7 +18,7 @@ nextflow.enable.dsl = 2
 // Defaults that depend on --analysis. They are not in nextflow.config, so a
 // value from the command line or a params file still wins. They must come
 // before the includes: modules see params as they are at include time.
-params.LOCO                  = params.analysis in ['exwas', 'gene_phewas'] ? 'FALSE' : 'TRUE'
+params.LOCO                  = params.analysis == 'exwas' ? 'FALSE' : 'TRUE'
 params.min_survival_cases    = params.analysis == 'gwas' ? 100 : 50
 params.sex_strat_cont_covars = params.cont_covars
 
@@ -26,7 +26,6 @@ include { validateParameters } from 'plugin/nf-schema'
 
 include { SAIGE_GWAS }           from './workflows/gwas.nf'
 include { SAIGE_EXWAS }          from './workflows/exwas.nf'
-include { SAIGE_GENE_PHEWAS }    from './workflows/gene_phewas.nf'
 include { SAIGE_VARIANT_PHEWAS } from './workflows/variant_phewas.nf'
 include { SAIGE_PHEWAS_META }    from './workflows/phewas_meta.nf'
 
@@ -39,9 +38,10 @@ def requiredFor(String analysis) {
             // with chunking, chunks_manifest names the step 2 files
             def step2 = params.enable_chunking ? [] : (step2ByFtype[params.ftype] ?: [])
             return assoc + ['ftype', 'step1_plink_prefix'] + step2
-        case ['exwas', 'gene_phewas']:
+        case 'exwas':
             def geno = params.exome_plink_prefix ? [] : ['step1_plink_prefix', 'step2_plink_prefix']
-            return assoc + ['group_file_prefix', 'grouptest_maf', 'grouptest_annotation'] + geno
+            def phewas = params.output_mode == 'phewas' ? ['gene_list_file'] : []
+            return assoc + ['group_file_prefix', 'grouptest_maf', 'grouptest_annotation'] + geno + phewas
         case 'phewas_meta':
             return ['biobank_yamls', 'analyses']
         default:
@@ -76,7 +76,6 @@ workflow {
     switch (params.analysis) {
         case 'gwas':           SAIGE_GWAS();           break
         case 'exwas':          SAIGE_EXWAS();          break
-        case 'gene_phewas':    SAIGE_GENE_PHEWAS();    break
         case 'variant_phewas': SAIGE_VARIANT_PHEWAS(); break
         case 'phewas_meta':    SAIGE_PHEWAS_META();    break
     }

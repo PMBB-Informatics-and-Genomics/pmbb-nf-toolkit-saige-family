@@ -248,7 +248,6 @@ workflow SAIGE_GENE_STEP2 {
         step1_quant_output
         use_step2_prefix
         step2_is_chr_separated
-        IS_PHEWAS
     main:
         cohort = Channel.fromList(params.cohort_list)
         bin_pheno = Channel.fromList(paramToList(params.bin_pheno_list))
@@ -269,8 +268,8 @@ workflow SAIGE_GENE_STEP2 {
         // Lets make the paths for the chromosome-separated group files
         chr_group_files = chromosome.map { chr -> new Tuple(chr, params.group_file_prefix + chr + '.txt') }
 
-        if (IS_PHEWAS) {
-            // For a PheWAS, it helps speed things up a lot if we filter the group files
+        if (params.gene_list_file) {
+            // Filtering the group files to the listed genes speeds Step 2 up a lot (always used in PheWAS mode)
             gene_list = params.gene_list_file
 
             // Replace the chr_group_files channel with a channel that has the same values

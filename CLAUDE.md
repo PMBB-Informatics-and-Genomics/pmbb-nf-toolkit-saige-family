@@ -18,7 +18,7 @@
 - Update README prose in the same PR as behaviour/param changes.
 
 ## Pipeline notes
-- One entry point, `main.nf`, picks a named workflow from `workflows/` by `--analysis` (spec P29). During 0.x, exwas + gene_phewas and gwas + variant_phewas get merged into one analysis each, one PR per pair. Keep the old analysis names working until a MAJOR release.
+- One entry point, `main.nf`, picks a named workflow from `workflows/` by `--analysis` (spec P29). `--output_mode` (association | phewas) picks the merge grouping, plots and report inside an analysis. exwas absorbed gene_phewas: shared setup/Step 1/Step 2, then `ASSOCIATION_OUTPUTS` or `PHEWAS_OUTPUTS`. Each mode keeps its old output file names. gwas + variant_phewas are next (one PR per pair).
 - Params that default by analysis (`LOCO`, `min_survival_cases`, `sex_strat_cont_covars`) are set in `main.nf` **before the `include` lines**. Included modules get a snapshot of params when they are included, so a default set after the includes is null inside modules. They are left out of `nextflow.config` on purpose (config params are read-only).
 - `checkRequired()` in `main.nf` enforces per-analysis required params that the schema can't express. Add to `requiredFor()` when an analysis gains a required input.
 - Inputs can be https URLs: helpers use Nextflow `file()`, never `java.io.File`, so remote paths stage. Tests read genotypes and phenotypes from pmbb-nf-toolkit-test-data release assets by URL. SAIGE-only small fixtures live in `tests/data/`.
