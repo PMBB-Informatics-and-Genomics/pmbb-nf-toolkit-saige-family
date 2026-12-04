@@ -677,8 +677,9 @@ nextflow_pipeline {
     test("svp_plink1_grm") {
         when {
             params {
-                analysis = 'variant_phewas'
+                analysis = 'gwas'
                 outdir = "$outputDir"
+                output_mode = 'phewas'
                 min_vars_for_GRM = '2000'
                 data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.csv"
                 cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
@@ -734,8 +735,9 @@ nextflow_pipeline {
     test("svp_bgen_no_grm") {
         when {
             params {
-                analysis = 'variant_phewas'
+                analysis = 'gwas'
                 outdir = "$outputDir"
+                output_mode = 'phewas'
                 min_vars_for_GRM = '2000'
                 data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.csv"
                 cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
@@ -791,8 +793,9 @@ nextflow_pipeline {
     test("svp_exposure_bgen_no_grm (exposure mode)") {
         when {
             params {
-                analysis = 'variant_phewas'
+                analysis = 'gwas'
                 outdir = "$outputDir"
+                output_mode = 'phewas'
                 min_vars_for_GRM = '50'
                 pruning_r2_for_GRM = '0.99'
                 data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples_with_exposures.csv"
