@@ -3,11 +3,11 @@
  * pmbb-nf-toolkit-saige-family
  *
  * One entry point for the SAIGE analyses. Pick one with --analysis:
- *   gwas            single-variant association (SAIGE-GATE survival when survival_pheno_list is set)
+ *   gwas            single-variant association (SAIGE-GATE survival when survival_pheno_list is set);
+ *                   --output_mode phewas tests a variant list (or phenotype exposures) across many phenotypes
  *   exwas           gene-based tests (burden / SKAT / SKAT-O) on exome data;
  *                   --output_mode phewas runs a gene-based PheWAS for a gene list
- *   variant_phewas  single-variant tests across many phenotypes (optional exposure mode)
- *   phewas_meta     meta-analysis of variant_phewas exposure-mode runs from several biobanks
+ *   phewas_meta     meta-analysis of gwas phewas exposure-mode runs from several biobanks
  *
  * --output_mode (association | phewas) picks the merge grouping, plots and report
  * (spec P29). See CLAUDE.md.
@@ -19,14 +19,13 @@ nextflow.enable.dsl = 2
 // value from the command line or a params file still wins. They must come
 // before the includes: modules see params as they are at include time.
 params.LOCO                  = params.analysis == 'exwas' ? 'FALSE' : 'TRUE'
-params.min_survival_cases    = params.analysis == 'gwas' ? 100 : 50
+params.min_survival_cases    = params.analysis == 'gwas' && params.output_mode != 'phewas' ? 100 : 50
 params.sex_strat_cont_covars = params.cont_covars
 
 include { validateParameters } from 'plugin/nf-schema'
 
 include { SAIGE_GWAS }           from './workflows/gwas.nf'
 include { SAIGE_EXWAS }          from './workflows/exwas.nf'
-include { SAIGE_VARIANT_PHEWAS } from './workflows/variant_phewas.nf'
 include { SAIGE_PHEWAS_META }    from './workflows/phewas_meta.nf'
 
 // Params each analysis can't run without (beyond what the schema checks)
@@ -34,10 +33,13 @@ def requiredFor(String analysis) {
     def assoc = ['data_csv', 'cohort_sets', 'id_col', 'cohort_list', 'chromosome_list']
     def step2ByFtype = [PLINK1: ['step2_plink_prefix'], PLINK2: ['step2_pgen_prefix'], BGEN: ['step2_bgen_prefix', 'bgen_samplefile']]
     switch (analysis) {
-        case ['gwas', 'variant_phewas']:
+        case 'gwas':
             // with chunking, chunks_manifest names the step 2 files
             def step2 = params.enable_chunking ? [] : (step2ByFtype[params.ftype] ?: [])
-            return assoc + ['ftype', 'step1_plink_prefix'] + step2
+            // phewas mode tests the variants in snplist, unless exposure mode supplies the markers
+            def exposures = [params.bin_exposure_list, params.cont_exposure_list].any { isSet(it) }
+            def phewas = params.output_mode == 'phewas' && !exposures ? ['snplist'] : []
+            return assoc + ['ftype', 'step1_plink_prefix'] + step2 + phewas
         case 'exwas':
             def geno = params.exome_plink_prefix ? [] : ['step1_plink_prefix', 'step2_plink_prefix']
             def phewas = params.output_mode == 'phewas' ? ['gene_list_file'] : []
@@ -49,11 +51,12 @@ def requiredFor(String analysis) {
     }
 }
 
+def isSet(v) {
+    !(v == null || v == '' || ((v instanceof Collection || v instanceof Map) && v.isEmpty()))
+}
+
 def checkRequired() {
-    def missing = requiredFor(params.analysis).findAll { p ->
-        def v = params[p]
-        v == null || v == '' || ((v instanceof Collection || v instanceof Map) && v.isEmpty())
-    }
+    def missing = requiredFor(params.analysis).findAll { p -> !isSet(params[p]) }
     if (params.use_sparse_GRM) {
         missing += ['step1_sparse_grm', 'step1_sparse_grm_samples'].findAll { !params[it] }
     }
@@ -76,7 +79,6 @@ workflow {
     switch (params.analysis) {
         case 'gwas':           SAIGE_GWAS();           break
         case 'exwas':          SAIGE_EXWAS();          break
-        case 'variant_phewas': SAIGE_VARIANT_PHEWAS(); break
         case 'phewas_meta':    SAIGE_PHEWAS_META();    break
     }
 }

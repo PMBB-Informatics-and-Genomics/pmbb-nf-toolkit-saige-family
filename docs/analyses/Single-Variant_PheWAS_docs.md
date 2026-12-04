@@ -2,7 +2,7 @@
 Documentation for Single-Variant PheWAS
 =======================================
 
-> **Reference from the pre-port dev repo.** The analysis logic and parameters described here still apply, but run the pipeline through `main.nf` with `--analysis <name>` (see the [README](../../README.md)), not `workflows/*.nf`. Biofilter annotation (`annotate`, `biofilter_*`) and `annotate`-only outputs were removed. Output paths are under `--outdir`, not the launch directory.
+> **Reference from the pre-port dev repo.** The analysis logic and parameters described here still apply, but run this analysis through `main.nf` with `--analysis gwas --output_mode phewas` (see the [README](../../README.md)), not `workflows/*.nf`. Biofilter annotation (`annotate`, `biofilter_*`) and `annotate`-only outputs were removed. Output paths are under `--outdir`, not the launch directory.
 
 # Module Overview
 

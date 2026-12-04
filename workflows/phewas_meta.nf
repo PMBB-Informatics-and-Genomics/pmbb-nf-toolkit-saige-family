@@ -165,7 +165,7 @@ Map resolveBiobank(String yamlPath) {
     }
     def encoding = new File(results_dir, 'Exposure_Genotypes/exposure_encoding.tsv')
     if (!encoding.isFile()) {
-        error "PheWAS-META: biobank ${biobank} (${path}): exposure encoding not found: ${encoding.path} (results_dir must be the outdir of a variant PheWAS exposure-mode run)"
+        error "PheWAS-META: biobank ${biobank} (${path}): exposure encoding not found: ${encoding.path} (results_dir must be the outdir of a gwas --output_mode phewas exposure-mode run)"
     }
 
     return [
