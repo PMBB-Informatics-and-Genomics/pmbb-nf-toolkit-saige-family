@@ -9,14 +9,13 @@ A Nextflow DSL2 pipeline for association analyses with [SAIGE](https://github.co
 
 | `--analysis` | What it does |
 |---|---|
-| `gwas` | Single-variant association across chromosomes, for binary and quantitative phenotypes. With `--survival_pheno_list` it also runs SAIGE-GATE time-to-event models. |
+| `gwas` | Single-variant association across chromosomes, for binary and quantitative phenotypes. With `--survival_pheno_list` it also runs SAIGE-GATE time-to-event models. With `--output_mode phewas` it runs a single-variant PheWAS: the variants in `--snplist` across many phenotypes, or, in exposure mode, phenotype exposures (`--bin_exposure_list`, `--cont_exposure_list`) instead of genotypes. |
 | `exwas` | Gene-based tests (burden, SKAT, SKAT-O) on exome data, using SAIGE group files. With `--output_mode phewas` it runs a gene-based PheWAS: a short gene list (`--gene_list_file`) across many phenotypes, with per-gene PheWAS plots. |
-| `variant_phewas` | Single-variant tests for a variant list across many phenotypes. Exposure mode tests phenotype exposures instead of genotypes. |
-| `phewas_meta` | Meta-analysis of `variant_phewas` exposure-mode runs from several biobanks. |
+| `phewas_meta` | Meta-analysis of `gwas --output_mode phewas` exposure-mode runs from several biobanks. |
 
 Every association analysis does the same setup first: it splits samples into the cohorts in `--cohort_sets`, drops cohort and phenotype pairs with too few cases or samples, and QCs the step 1 markers with PLINK. Results come out per cohort and phenotype, with Manhattan, QQ or PheWAS plots and an HTML report. Toolkit category: association.
 
-`--output_mode` (`association`, the default, or `phewas`) picks how results are grouped, plotted and reported. During 0.x, `gwas` and `variant_phewas` are merging the same way; that change will be listed under Upgrading.
+`--output_mode` (`association`, the default, or `phewas`) picks how results are grouped, plotted and reported.
 
 ## Quick start
 
@@ -58,7 +57,7 @@ Full examples for every analysis are the test cases in [`tests/main.nf.test`](te
 - **Step 1 genotypes** (`--step1_plink_prefix`, or `--exome_plink_prefix` for `exwas`): a PLINK 1 fileset of good-quality markers, used to fit the null model. Optionally a precomputed sparse GRM (`--use_sparse_GRM`).
 - **Step 2 genotypes**: split by chromosome. `--ftype` picks PLINK 1 (`--step2_plink_prefix`), PLINK 2 (`--step2_pgen_prefix`) or BGEN (`--step2_bgen_prefix` + `--bgen_samplefile`); the chromosome is appended to the prefix.
 - **Gene tests** (`exwas`): SAIGE group files per chromosome (`--group_file_prefix`), with `--grouptest_maf` and `--grouptest_annotation` masks. `--gene_location_file` places genes on plots. `--gene_list_file` (one gene per line) limits the tests to those genes; it is required with `--output_mode phewas`.
-- **PheWAS meta-analysis**: one YAML per biobank (`--biobank_yamls`) pointing at that biobank's `variant_phewas` exposure-mode results, plus `--analyses`. See [`docs/analyses/PheWAS_Meta_docs.md`](docs/analyses/PheWAS_Meta_docs.md).
+- **PheWAS meta-analysis**: one YAML per biobank (`--biobank_yamls`) pointing at that biobank's `gwas --output_mode phewas` exposure-mode results, plus `--analyses`. See [`docs/analyses/PheWAS_Meta_docs.md`](docs/analyses/PheWAS_Meta_docs.md).
 
 ## Parameters
 
@@ -69,12 +68,12 @@ Which SAIGE analysis to run. Each analysis uses the groups marked for it below.
 
 | Parameter | Type | Default | Required | Description |
 |---|---|---|---|---|
-| `--analysis` | string |  | yes | Analysis to run: gwas (single-variant association; also SAIGE-GATE survival when survival_pheno_list is set), exwas (gene-based tests; gene-based PheWAS with output_mode phewas), variant_phewas (single-variant PheWAS, optional exposure mode), phewas_meta (meta-analysis of variant PheWAS runs). |
-| `--output_mode` | string | `association` |  | exwas: association = results, plots and report per phenotype; phewas = gene-based PheWAS for the genes in gene_list_file, with results per chromosome and per-gene PheWAS plots. |
+| `--analysis` | string |  | yes | Analysis to run: gwas (single-variant association; SAIGE-GATE survival when survival_pheno_list is set; single-variant PheWAS with output_mode phewas, optionally in exposure mode), exwas (gene-based tests; gene-based PheWAS with output_mode phewas), phewas_meta (meta-analysis of gwas phewas exposure-mode runs). |
+| `--output_mode` | string | `association` |  | association = results, plots and report per phenotype; phewas = a short list of variants (gwas: snplist, or exposures) or genes (exwas: gene_list_file) tested across many phenotypes, with results per chromosome and PheWAS plots. |
 
 ### Phenotypes and cohorts
 
-Used by gwas, exwas and variant_phewas.
+Used by gwas and exwas.
 
 | Parameter | Type | Default | Required | Description |
 |---|---|---|---|---|
@@ -104,7 +103,7 @@ Step 1 and step 2 genotype inputs. Prefixes are path stems without the file exte
 
 | Parameter | Type | Default | Required | Description |
 |---|---|---|---|---|
-| `--ftype` | string |  |  | Step 2 genotype format for gwas and variant_phewas. |
+| `--ftype` | string |  |  | Step 2 genotype format for gwas (output_mode phewas supports PLINK1 and BGEN). |
 | `--step1_plink_prefix` | string |  |  | PLINK 1 fileset for step 1 (null model); usually a pruned, high-quality marker set. |
 | `--step2_plink_prefix` | string |  |  | PLINK 1 prefix for step 2; the chromosome is appended (prefix + chr + .bed). |
 | `--step2_pgen_prefix` | string |  |  | PLINK 2 prefix for step 2; the chromosome is appended. |
@@ -115,9 +114,9 @@ Step 1 and step 2 genotype inputs. Prefixes are path stems without the file exte
 | `--use_sparse_GRM` | boolean | `false` |  | Fit step 1 with a precomputed sparse GRM (needs step1_sparse_grm and step1_sparse_grm_samples). |
 | `--step1_sparse_grm` | string |  |  | Sparse GRM .mtx file. |
 | `--step1_sparse_grm_samples` | string |  |  | Sample IDs for the sparse GRM. |
-| `--enable_chunking` | boolean | `false` |  | gwas / variant_phewas: run step 2 on sub-chromosome chunks listed in chunks_manifest. |
+| `--enable_chunking` | boolean | `false` |  | gwas, output_mode association: run step 2 on sub-chromosome chunks listed in chunks_manifest. |
 | `--chunks_manifest` | string |  |  | Tab-separated chromosome<TAB>file stem, one row per chunk. Required with enable_chunking. |
-| `--snplist` | string |  |  | variant_phewas: file of variants to test (others are dropped before step 2). |
+| `--snplist` | string |  |  | gwas, output_mode phewas: file of variants to test (others are dropped before step 2). Required unless exposure mode is used. |
 | `--isImputed` | string | `FALSE` |  | Step 2 genotypes are imputed ("TRUE" / "FALSE"). |
 | `--minInfo` | number | `0` |  | Minimum imputation info score (only when isImputed is TRUE). |
 
@@ -134,7 +133,7 @@ PLINK QC of the step 1 markers and the SAIGE null model.
 | `--max_vars_for_GRM` | ['string', 'number'] |  |  | Maximum markers for the GRM (default 150000); markers are pruned to this. |
 | `--pruning_r2_for_GRM` | ['string', 'number'] |  |  | LD-pruning r2 for step 1 markers (default 0.6). |
 | `--min_rare_vars_for_GRM` | ['string', 'number'] |  |  | exwas: minimum rare markers (MAC 10-20 and >20) for variance ratios (default 300). |
-| `--LOCO` | string |  |  | Leave-one-chromosome-out. Default: TRUE for gwas and variant_phewas, FALSE for exwas (SAIGE turns it off for categorical variance ratios). |
+| `--LOCO` | string |  |  | Leave-one-chromosome-out. Default: TRUE for gwas, FALSE for exwas (SAIGE turns it off for categorical variance ratios). |
 
 ### Step 2 (association tests)
 
@@ -144,7 +143,7 @@ SAIGE step 2 settings shared by all association analyses.
 |---|---|---|---|---|
 | `--min_maf` | number | `0` |  | Minimum MAF for a tested variant. |
 | `--min_mac` | number | `40` |  | Minimum MAC for a tested variant. |
-| `--use_firth` | boolean | `false` |  | Firth correction for gene-based burden tests below firth_cutoff (exwas; needs burden_only). Single-variant tests (gwas, variant_phewas) always use Firth below firth_cutoff. |
+| `--use_firth` | boolean | `false` |  | Firth correction for gene-based burden tests below firth_cutoff (exwas; needs burden_only). Single-variant tests (gwas) always use Firth below firth_cutoff. |
 | `--firth_cutoff` | number | `0.1` |  | P-value below which Firth is applied. |
 | `--is_noadjCov` | boolean | `false` |  | Passed to step 2 as --is_noadjCov. Keep false: SAIGE 1.4.5-1.5.2 default TRUE deflates p-values when the effect allele is major (saigegit/SAIGE#206). |
 
@@ -164,13 +163,13 @@ exwas.
 
 ### PheWAS
 
-variant_phewas, and exwas with output_mode phewas.
+gwas and exwas with output_mode phewas.
 
 | Parameter | Type | Default | Required | Description |
 |---|---|---|---|---|
 | `--pheno_descriptions_file` | string |  |  | CSV with PHENO, DESCRIPTION, CATEGORY used to label PheWAS plots. |
-| `--bin_exposure_list` | ['array', 'string'] |  |  | variant_phewas exposure mode: binary exposure columns in data_csv (list or file). |
-| `--cont_exposure_list` | ['array', 'string'] |  |  | variant_phewas exposure mode: continuous exposure columns in data_csv (list or file). |
+| `--bin_exposure_list` | ['array', 'string'] |  |  | gwas phewas exposure mode: binary exposure columns in data_csv (list or file). |
+| `--cont_exposure_list` | ['array', 'string'] |  |  | gwas phewas exposure mode: continuous exposure columns in data_csv (list or file). |
 | `--cont_exposure_transform` | string | `none` |  | Transform for continuous exposures. |
 | `--varphewas_plot_max_labels` | integer | `20` |  | Maximum labelled points per PheWAS plot. |
 | `--varphewas_plot_max_labels_per_category` | integer | `5` |  | Maximum labelled points per phenotype category. |
@@ -214,7 +213,7 @@ Under `--outdir`:
 | `Summary/` | `pheno_summaries.csv` (N, cases, controls per cohort and phenotype), `sample_exclusion_summary.csv`, top-hits tables |
 | `Plots/` | Manhattan, QQ, PheWAS and phenotype summary plots |
 | `*_Report.zip` | HTML report with the plots, tables and run parameters |
-| `Exposure_Genotypes/` | `variant_phewas` exposure mode: the exposures encoded as BGEN, and the encoding table |
+| `Exposure_Genotypes/` | gwas phewas exposure mode: the exposures encoded as BGEN, and the encoding table |
 | `Harmonized/`, `Meta_Sumstats/` | `phewas_meta`: harmonized inputs and meta-analysis results per analysis |
 | `manifest.json` | Run manifest per the I/O standard v0 [`manifest.schema.json`](https://github.com/PMBB-Informatics-and-Genomics/pmbb-geno-pheno-toolkit/blob/main/standards/v0/manifest.schema.json) |
 
@@ -245,8 +244,9 @@ Shared inputs are the SAIGE example genotypes and phenotypes (GPL-3.0, from the 
 
 From the pre-release `pmbb-nf-toolkit-saige-family-dev` versions:
 
-- One entry point: `nextflow run <repo> --analysis gwas|exwas|variant_phewas|phewas_meta` replaces `workflows/saige_*.nf`. SAIGE-GATE runs are `--analysis gwas` with `--survival_pheno_list`.
+- One entry point: `nextflow run <repo> --analysis gwas|exwas|phewas_meta` replaces `workflows/saige_*.nf`. SAIGE-GATE runs are `--analysis gwas` with `--survival_pheno_list`.
 - Gene-burden PheWAS (`saige_gene_phewas.nf`) is now `--analysis exwas --output_mode phewas`. Output file names are unchanged. `--gene_list_file` now also works in association mode.
+- Single-variant PheWAS (`saige_variant_phewas.nf`, including exposure mode) is now `--analysis gwas --output_mode phewas`. Output file names are unchanged. Phewas mode supports PLINK1 and BGEN without chunking, as before.
 - Results go to `--outdir` (default `results`), not the launch directory. Published files are copies, not symlinks into `work/`.
 - Biofilter annotation is gone: `annotate`, `biofilter_*` and the annotated GWAS plots and tables were removed.
 - `GPU` stays (experimental); the unused `full_chromosome_list`, `thin_count` and `case_control_filter` params were dropped.
