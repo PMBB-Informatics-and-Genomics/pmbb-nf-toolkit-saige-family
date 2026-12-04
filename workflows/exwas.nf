@@ -1,6 +1,12 @@
 nextflow.enable.dsl = 2
 
-
+/*
+ * ExWAS: SAIGE-GENE region tests (burden / SKAT / SKAT-O) on exome data.
+ * --output_mode association: results per cohort x phenotype, Manhattan/QQ plots, ExWAS report.
+ * --output_mode phewas:      results per cohort x chromosome, per-gene PheWAS plots, PheWAS report
+ *                            (was the separate gene_phewas analysis; needs gene_list_file).
+ * gene_list_file, when set, limits the group files to those genes in either mode.
+ */
 
 include { SAIGE_PREPROCESSING } from '../modules/preprocessing/main.nf'
 
@@ -11,6 +17,8 @@ include { SAIGE_GENE_STEP2 } from '../modules/gene_step2/main.nf'
 include {
     merge_and_filter_saige_gene_regions_output
     merge_and_filter_saige_gene_singles_output
+    merge_and_filter_saige_gene_regions_phewas_output
+    merge_and_filter_saige_gene_singles_phewas_output
     make_summary_regions_output
     make_summary_singles_output
     } from '../modules/postprocessing/main.nf'
@@ -22,6 +30,9 @@ include {
     collect_exwas_regions_plots
     collect_exwas_singles_plots
     make_saige_exwas_report
+    make_saige_gene_phewas_regions_plots
+    collect_gene_phewas_regions_plots
+    make_saige_gene_phewas_report
     } from '../modules/visualization/main.nf'
 
 include {
@@ -33,8 +44,9 @@ include {
 
 workflow SAIGE_EXWAS {
     main:
+    def phewas = params.output_mode == 'phewas'
     log.info([
-        "  NEXTFLOW - DSL2 - SAIGE ExWAS - P I P E L I N E",
+        "  NEXTFLOW - DSL2 - SAIGE ExWAS (output_mode ${params.output_mode}) - P I P E L I N E",
         "  " + "=" * 50,
         String.format("  %-25s : %s", "run as", workflow.commandLine),
         String.format("  %-25s : %s", "run location", launchDir),
@@ -71,6 +83,8 @@ workflow SAIGE_EXWAS {
         String.format("  %-25s : %s", "step2_plink_prefix", params.step2_plink_prefix),
         String.format("  %-25s : %s", "group_file_prefix", params.group_file_prefix),
         String.format("  %-25s : %s", "gene_location_file", params.gene_location_file),
+        String.format("  %-25s : %s", "gene_list_file", params.gene_list_file),
+        String.format("  %-25s : %s", "pheno_descriptions_file", params.pheno_descriptions_file),
         "",
         "  SAIGE Step 1 Plink QC Parameters",
         "  " + "=" * 50,
@@ -146,9 +160,8 @@ ERROR: Incompatible parameters -- use_firth=true requires burden_only=true.
         step2_fam = "${use_step2_prefix}.fam"
     }
 
-    // Call Preprocessing sub-workflow (SAIGE_PREPROCESSING)
-    workflow_is_phewas = false
-    preprocessing_output = SAIGE_PREPROCESSING(pheno_covar_table, cohort_table, step1_fam, step2_fam, workflow_is_phewas)
+    // Call Preprocessing sub-workflow (SAIGE_PREPROCESSING); phewas mode skips the per-phenotype summary plots
+    preprocessing_output = SAIGE_PREPROCESSING(pheno_covar_table, cohort_table, step1_fam, step2_fam, phewas)
     keep_cohort_bin_pheno_combos = preprocessing_output[0]
     keep_cohort_quant_pheno_combos = preprocessing_output[1]
     keep_cohort_survival_pheno_combos = preprocessing_output[2]
@@ -159,7 +172,7 @@ ERROR: Incompatible parameters -- use_firth=true requires burden_only=true.
 
     // Call Step 1 sub-workflow (SAIGE_STEP1)
     step1_is_gene = true
-    (step1_bin_output, step1_quant_output,step1_surival_output) = SAIGE_STEP1(cohort_sample_lists,
+    (step1_bin_output, step1_quant_output, step1_survival_output) = SAIGE_STEP1(cohort_sample_lists,
         cohort_pheno_tables,
         keep_cohort_bin_pheno_combos,
         keep_cohort_quant_pheno_combos,
@@ -172,8 +185,31 @@ ERROR: Incompatible parameters -- use_firth=true requires burden_only=true.
         step1_bin_output,
         step1_quant_output,
         use_step2_prefix,
-        step2_is_chr_separated,
-        workflow_is_phewas)
+        step2_is_chr_separated)
+
+    step2_all_output = step2_bin_output.concat(step2_quant_output)
+    gene_file = "${params.gene_location_file}"
+    merge_script = script_name_dict['merge']
+
+    if (phewas) {
+        PHEWAS_OUTPUTS(step2_all_output, gene_file, merge_script, script_name_dict, pheno_table, sample_exclusions)
+    } else {
+        ASSOCIATION_OUTPUTS(step2_all_output, gene_file, merge_script, script_name_dict, pheno_table, sample_exclusions, preprocessing_output[6])
+    }
+}
+
+// --output_mode association: merge per cohort x phenotype; Manhattan/QQ plots; ExWAS report
+workflow ASSOCIATION_OUTPUTS {
+    take:
+    step2_all_output
+    gene_file
+    merge_script
+    script_name_dict
+    pheno_table
+    sample_exclusions
+    pheno_plots
+
+    main:
 
     /* 
     Step 2 -> Merged Sumstats Channel Emission Tuples
@@ -182,8 +218,6 @@ ERROR: Incompatible parameters -- use_firth=true requires burden_only=true.
     Merge In:    cohort, phenotype, [chr_list], [region_list], [singles_list]
       - then map to split singles vs regions
     */
-    // Collect saige output into channels for merge
-    step2_all_output = step2_bin_output.concat(step2_quant_output)
     step2_grouped_output = step2_all_output.groupTuple(by: [0, 1], size: params.chromosome_list.size())
 
     // extract singles results files from the tuples
@@ -198,8 +232,6 @@ ERROR: Incompatible parameters -- use_firth=true requires burden_only=true.
         new Tuple(cohort, pheno, chr, region)
     }
 
-    gene_file = "${params.gene_location_file}"
-    merge_script = script_name_dict['merge']
     (singles_merge_output, filtered_singles_output, ur_output, filtered_ur_output) = merge_and_filter_saige_gene_singles_output(singles_sumstats_chr_input, merge_script)
     (regions_merge_output, filtered_regions_output, cauchy_output, filtered_cauchy_output) = merge_and_filter_saige_gene_regions_output(regions_sumstats_chr_input, merge_script, pheno_table)
 
@@ -244,7 +276,7 @@ ERROR: Incompatible parameters -- use_firth=true requires burden_only=true.
 
     all_plot_pngs = singles_plots.map { pngs, csvs -> pngs }.flatten()
         .concat(regions_plots.map { pngs, csvs -> pngs }.flatten())
-        .concat(preprocessing_output[6].flatten())
+        .concat(pheno_plots.flatten())
         .collect()
 
     exwas_manifest_script = "${projectDir}/bin/generate_saige_exwas_manifest.py"
@@ -258,5 +290,54 @@ ERROR: Incompatible parameters -- use_firth=true requires burden_only=true.
         json_params,
         exwas_manifest_script,
         exwas_report_script
+    )
+}
+
+// --output_mode phewas: merge per cohort x chromosome (all phenotypes); per-gene PheWAS plots; PheWAS report
+workflow PHEWAS_OUTPUTS {
+    take:
+    step2_all_output
+    gene_file
+    merge_script
+    script_name_dict
+    pheno_table
+    sample_exclusions
+
+    main:
+    /*
+    Step 2 Out:  cohort, phenotype, chromosome, regions, singles, marker_list
+    Group By:    cohort, chromosome
+    Merge In:    cohort, [phenotype_list], chr, [region_list], [singles_list]
+    */
+    step2_grouped_output = step2_all_output.groupTuple(by: [0, 2])
+    singles_sumstats_input = step2_grouped_output.map {
+        cohort, pheno_list, chr, region, singles, marker_list -> new Tuple(cohort, chr, singles)
+    }
+    regions_sumstats_input = step2_grouped_output.map {
+        cohort, pheno_list, chr, region, singles, marker_list -> new Tuple(cohort, chr, region)
+    }
+    (singles_merge_output, filtered_singles_output) = merge_and_filter_saige_gene_singles_phewas_output(singles_sumstats_input, merge_script)
+    (regions_merge_output, filtered_regions_output) = merge_and_filter_saige_gene_regions_phewas_output(regions_sumstats_input, merge_script, pheno_table)
+
+    singles_summary = make_summary_singles_output(filtered_singles_output.map { cohort, pheno, filtered -> filtered }.collect())
+    regions_summary = make_summary_regions_output(filtered_regions_output.map { cohort, pheno, filtered -> filtered }.collect(), gene_file)
+
+    regions_plots = make_saige_gene_phewas_regions_plots(regions_merge_output, params.pheno_descriptions_file, script_name_dict['gb_phewas_plots'])
+    regions_csvs = regions_plots.map { pngs, csvs -> new Tuple(csvs) }.transpose().filter { it.name =~ /.*manifest.csv/ }.collect()
+    collect_gene_phewas_regions_plots('phewas_regions', regions_csvs)
+
+    json_params = dump_params_to_json(params, 'saige_gene_burden_phewas')
+    all_plot_pngs = regions_plots.map { pngs, csvs -> pngs }.flatten().collect()
+
+    make_saige_gene_phewas_report(
+        all_plot_pngs,
+        singles_summary,
+        regions_summary,
+        pheno_table,
+        sample_exclusions,
+        json_params,
+        regions_csvs,
+        "${projectDir}/bin/generate_saige_gene_phewas_manifest.py",
+        "${projectDir}/bin/generate_saige_gene_phewas_reports.py"
     )
 }
