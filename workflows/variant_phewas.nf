@@ -125,7 +125,8 @@ workflow SAIGE_VARIANT_PHEWAS {
     step1_fam = "${params.step1_plink_prefix}.fam"
     
     if (ftype == 'PLINK1') {
-        step2_fam = "${params.step2_plink_prefix}.fam"
+        // step 2 files are per chromosome (<prefix><chr>.bed/.bim/.fam), as in gwas
+        step2_fam = "${params.step2_plink_prefix}${params.chromosome_list[0]}.fam"
     } else if (ftype == 'BGEN') {
         step2_fam = params.bgen_samplefile
     } else {

@@ -16,7 +16,9 @@ nextflow_pipeline {
                 assert m.io_standard == 'v0'
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
                 // 3 cohorts x 2 phenotypes
                 assert SaigeChecks.find("$outputDir", '*.gwas.filtered.saige.csv').size() == 6
             }
@@ -70,7 +72,9 @@ nextflow_pipeline {
                 assert m.io_standard == 'v0'
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.exwas_regions.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['gene', 'p_value', 'p_value_burden'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.exwas_regions.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['gene', 'p_value', 'p_value_burden'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
         }
     }
 
@@ -120,7 +124,9 @@ nextflow_pipeline {
                 assert m.io_standard == 'v0'
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
         }
     }
 
@@ -168,7 +174,9 @@ nextflow_pipeline {
                 assert m.io_standard == 'v0'
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
         }
     }
 
@@ -218,7 +226,9 @@ nextflow_pipeline {
                 assert m.io_standard == 'v0'
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
         }
     }
 
@@ -267,7 +277,9 @@ nextflow_pipeline {
                 assert m.io_standard == 'v0'
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
         }
     }
 
@@ -315,7 +327,9 @@ nextflow_pipeline {
                 assert m.io_standard == 'v0'
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
                 // SAIGE #206 guard: X and X_flip agree on p-value and variance, BETA negated
                 assert SaigeChecks.checkFlipPairs("$outputDir") > 0
         }
@@ -369,7 +383,9 @@ nextflow_pipeline {
                 assert m.io_standard == 'v0'
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.exwas_regions.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['gene', 'p_value', 'p_value_burden'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.exwas_regions.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['gene', 'p_value', 'p_value_burden'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
         }
     }
 
@@ -420,7 +436,9 @@ nextflow_pipeline {
                 assert m.io_standard == 'v0'
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.exwas_regions.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['gene', 'p_value', 'p_value_burden'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.exwas_regions.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['gene', 'p_value', 'p_value_burden'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
                 // POP2 has y_binary all missing: reported with N_ANALYZED 0, and the plots still run
                 def excl = SaigeChecks.table(java.nio.file.Paths.get("$outputDir", 'Summary', 'sample_exclusion_summary.csv'))
                 assert excl.rows.find { it.COHORT == 'POP2' && it.PHENO == 'y_binary' }?.N_ANALYZED == '0'
@@ -439,7 +457,7 @@ nextflow_pipeline {
                 step1_sparse_grm = "$projectDir/tests/data/grm/sparseGRM_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx"
                 step1_sparse_grm_samples = "$projectDir/tests/data/grm/sparseGRM_relatednessCutoff_0.125_2000_randomMarkersUsed.sparseGRM.mtx.sampleIDs.txt"
                 data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples_survival_with_quant.txt"
-                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.IND_ID.csv"
                 step1_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/nfam_100_nindep_0_step1_includeMoreRareVariants_poly"
                 step2_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.chr"
                 step2_bgen_prefix = ""
@@ -479,7 +497,9 @@ nextflow_pipeline {
                 assert m.io_standard == 'v0'
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
         }
     }
 
@@ -493,7 +513,7 @@ nextflow_pipeline {
                 min_vars_for_GRM = '50'
                 pruning_r2_for_GRM = '0.99'
                 data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples_survival_with_binary.txt"
-                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.IND_ID.csv"
                 step1_plink_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr"
                 step2_plink_prefix = ""
                 step2_bgen_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.chr"
@@ -533,7 +553,9 @@ nextflow_pipeline {
                 assert m.io_standard == 'v0'
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
         }
     }
 
@@ -588,7 +610,9 @@ nextflow_pipeline {
                 assert m.io_standard == 'v0'
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.gene_phewas_regions.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['gene', 'p_value', 'p_value_burden'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.gene_phewas_regions.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['gene', 'p_value', 'p_value_burden'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
         }
     }
 
@@ -642,7 +666,9 @@ nextflow_pipeline {
                 assert m.io_standard == 'v0'
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.gene_phewas_regions.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['gene', 'p_value', 'p_value_burden'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.gene_phewas_regions.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['gene', 'p_value', 'p_value_burden'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
         }
     }
 
@@ -680,7 +706,7 @@ nextflow_pipeline {
                 min_mac = 0.5
                 grouptest_maf = "0.01"
                 grouptest_annotation = "pLoF,damaging_missense,other_missense,synonymous,pLoF;damaging_missense,pLoF;damaging_missense;other_missense;synonymous"
-                use_firth = "TRUE"
+                use_firth = true
                 firth_cutoff = 0.1
                 LOCO = "FALSE"
                 cohort_list = ["POP1", "POP2", "POP3"]
@@ -697,7 +723,9 @@ nextflow_pipeline {
                 assert m.io_standard == 'v0'
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.variant_phewas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.variant_phewas.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
         }
     }
 
@@ -735,7 +763,7 @@ nextflow_pipeline {
                 min_mac = 0.5
                 grouptest_maf = "0.01"
                 grouptest_annotation = "pLoF,damaging_missense,other_missense,synonymous,pLoF;damaging_missense,pLoF;damaging_missense;other_missense;synonymous"
-                use_firth = "TRUE"
+                use_firth = true
                 firth_cutoff = 0.1
                 LOCO = "FALSE"
                 cohort_list = ["POP1", "POP2", "POP3"]
@@ -752,7 +780,9 @@ nextflow_pipeline {
                 assert m.io_standard == 'v0'
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.variant_phewas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.variant_phewas.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
         }
     }
 
@@ -794,7 +824,7 @@ nextflow_pipeline {
                 min_mac = 0.5
                 grouptest_maf = "0.01"
                 grouptest_annotation = "pLoF,damaging_missense,other_missense,synonymous,pLoF;damaging_missense,pLoF;damaging_missense;other_missense;synonymous"
-                use_firth = "TRUE"
+                use_firth = true
                 firth_cutoff = 0.1
                 LOCO = "FALSE"
                 cohort_list = ["POP1", "POP3"]
@@ -810,12 +840,18 @@ nextflow_pipeline {
                 def m = new groovy.json.JsonSlurper().parse(file("$outputDir/manifest.json"))
                 assert m.io_standard == 'v0'
                                 SaigeChecks.requireFiles("$outputDir", '*.rda')
-                SaigeChecks.requireFiles("$outputDir", '*.variant_phewas.filtered.saige.csv').each { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 1, 'p_value') }
+                // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.variant_phewas.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
                 SaigeChecks.requireFiles("$outputDir", 'exposures.chr1.bgen')
                 ['exp_bin', 'exp_cont', 'exp_bin2'].each { e ->
-                    def f = SaigeChecks.requireFiles("$outputDir", "POP1__${e}.chr1.variant_phewas.filtered.saige.csv")
-                    SaigeChecks.checkTable(f[0], ['exposure', 'exposure_type', 'exposure_scale', 'variant_id', 'beta'], 1)
+                    SaigeChecks.requireFiles("$outputDir", "POP1__${e}.chr1.variant_phewas.filtered.saige.csv")
                 }
+                // POP1 has no samples exposed to exp_bin4: SAIGE drops the monomorphic marker, so no rows and no plot
+                SaigeChecks.find("$outputDir", '*__exp_*.variant_phewas.filtered.saige.csv')
+                    .findAll { !it.fileName.toString().startsWith('POP1__exp_bin4.') }
+                    .each { SaigeChecks.checkTable(it, ['exposure', 'exposure_type', 'exposure_scale', 'variant_id', 'beta'], 1) }
+                assert !SaigeChecks.find("$outputDir/Plots", 'POP1__exp_bin4.manhattan_plot_variant_*.png')
                 SaigeChecks.requireFiles("$outputDir/Plots", 'POP1__exp_bin.manhattan_plot_variant_exp_bin.png')
                 SaigeChecks.requireFiles("$outputDir/Plots", 'POP3__exp_bin4.manhattan_plot_variant_exp_bin4.png')
                 // exposures with identical samples share a model cohort: exp_cont -> exp_bin2, exp_bin3 -> y_binary

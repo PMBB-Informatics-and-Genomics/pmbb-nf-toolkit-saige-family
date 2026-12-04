@@ -303,7 +303,7 @@ Step 2 tests each variant genome-wide for association using the null model from 
 |-----------|---------|-------------|
 | `min_mac` | `40` | Minimum minor allele count (MAC) for a variant to be tested. Variants below this threshold are skipped. Recommended: 20 for array data, 40 for imputed data. |
 | `min_maf` | `0` | Minimum minor allele frequency for a variant to be tested. Typically left at `0` and controlled by `min_mac` instead. |
-| `use_firth` | `TRUE` | Whether to use Firth logistic regression as a fallback for variants with small p-values in binary traits. Strongly recommended to keep as `TRUE`. |
+| `use_firth` | n/a | Not used by single-variant tests: Firth is always applied below `firth_cutoff`. `use_firth` (boolean) applies to gene-based tests only. |
 | `firth_cutoff` | `0.1` | P-value threshold below which Firth regression is applied in Step 2 (BGEN runs). Only applies to binary phenotypes. |
 
 ### Advanced (Less Commonly Changed)
