@@ -562,8 +562,9 @@ nextflow_pipeline {
     test("sgbp_plink1_grm") {
         when {
             params {
-                analysis = 'gene_phewas'
+                analysis = 'exwas'
                 outdir = "$outputDir"
+                output_mode = 'phewas'
                 data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.csv"
                 cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
                 sex_specific_pheno_file = null
@@ -619,8 +620,9 @@ nextflow_pipeline {
     test("sgbp_bgen_no_grm") {
         when {
             params {
-                analysis = 'gene_phewas'
+                analysis = 'exwas'
                 outdir = "$outputDir"
+                output_mode = 'phewas'
                 data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples.txt_withdosages_withBothTraitTypes.csv"
                 cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.csv"
                 sex_specific_pheno_file = null

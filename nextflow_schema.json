@@ -15,21 +15,29 @@
       "properties": {
         "analysis": {
           "type": "string",
-          "description": "Analysis to run: gwas (single-variant association; also SAIGE-GATE survival when survival_pheno_list is set), exwas (gene-based tests), gene_phewas (gene-based PheWAS), variant_phewas (single-variant PheWAS, optional exposure mode), phewas_meta (meta-analysis of variant PheWAS runs).",
+          "description": "Analysis to run: gwas (single-variant association; also SAIGE-GATE survival when survival_pheno_list is set), exwas (gene-based tests; gene-based PheWAS with output_mode phewas), variant_phewas (single-variant PheWAS, optional exposure mode), phewas_meta (meta-analysis of variant PheWAS runs).",
           "enum": [
             "gwas",
             "exwas",
-            "gene_phewas",
             "variant_phewas",
             "phewas_meta"
           ]
+        },
+        "output_mode": {
+          "type": "string",
+          "default": "association",
+          "enum": [
+            "association",
+            "phewas"
+          ],
+          "description": "exwas: association = results, plots and report per phenotype; phewas = gene-based PheWAS for the genes in gene_list_file, with results per chromosome and per-gene PheWAS plots."
         }
       }
     },
     "input_options": {
       "title": "Phenotypes and cohorts",
       "type": "object",
-      "description": "Used by gwas, exwas, gene_phewas and variant_phewas.",
+      "description": "Used by gwas, exwas and variant_phewas.",
       "properties": {
         "data_csv": {
           "type": "string",
@@ -167,12 +175,12 @@
         },
         "exome_plink_prefix": {
           "type": "string",
-          "description": "Exome PLINK fileset for exwas and gene_phewas, used for both steps unless step1/step2 prefixes are set."
+          "description": "Exome PLINK fileset for exwas, used for both steps unless step1/step2 prefixes are set."
         },
         "is_chr_separated": {
           "type": "boolean",
           "default": false,
-          "description": "exwas / gene_phewas: step 2 exome files are split by chromosome (prefix + chr)."
+          "description": "exwas: step 2 exome files are split by chromosome (prefix + chr)."
         },
         "use_sparse_GRM": {
           "type": "boolean",
@@ -266,11 +274,11 @@
             "string",
             "number"
           ],
-          "description": "exwas / gene_phewas: minimum rare markers (MAC 10-20 and >20) for variance ratios (default 300)."
+          "description": "exwas: minimum rare markers (MAC 10-20 and >20) for variance ratios (default 300)."
         },
         "LOCO": {
           "type": "string",
-          "description": "Leave-one-chromosome-out. Default: TRUE for gwas and variant_phewas, FALSE for exwas and gene_phewas (SAIGE turns it off for categorical variance ratios).",
+          "description": "Leave-one-chromosome-out. Default: TRUE for gwas and variant_phewas, FALSE for exwas (SAIGE turns it off for categorical variance ratios).",
           "enum": [
             "TRUE",
             "FALSE"
@@ -312,7 +320,7 @@
         "use_firth": {
           "type": "boolean",
           "default": false,
-          "description": "Firth correction for gene-based burden tests below firth_cutoff (exwas, gene_phewas; needs burden_only). Single-variant tests (gwas, variant_phewas) always use Firth below firth_cutoff."
+          "description": "Firth correction for gene-based burden tests below firth_cutoff (exwas; needs burden_only). Single-variant tests (gwas, variant_phewas) always use Firth below firth_cutoff."
         },
         "firth_cutoff": {
           "type": "number",
@@ -335,7 +343,7 @@
     "gene_options": {
       "title": "Gene-based tests",
       "type": "object",
-      "description": "exwas and gene_phewas.",
+      "description": "exwas.",
       "properties": {
         "group_file_prefix": {
           "type": "string",
@@ -361,7 +369,7 @@
         },
         "gene_list_file": {
           "type": "string",
-          "description": "gene_phewas: genes to test, one per line (others are dropped from the group files).",
+          "description": "exwas: genes to test, one per line; other genes are dropped from the group files. Required with output_mode phewas.",
           "format": "file-path"
         },
         "gene_location_file": {
@@ -374,7 +382,7 @@
     "phewas_options": {
       "title": "PheWAS",
       "type": "object",
-      "description": "variant_phewas and gene_phewas.",
+      "description": "variant_phewas, and exwas with output_mode phewas.",
       "properties": {
         "pheno_descriptions_file": {
           "type": "string",
