@@ -217,16 +217,11 @@ RUN ln -sf /opt/conda/bin/python /usr/bin/python && \
     echo "/opt/pixi-lib" > /etc/ld.so.conf.d/pixi.conf && \
     ldconfig
 
-# Smoke test: every tool and Python package the pipeline uses must load (fails the build if not)
-RUN python --version && Rscript --version && plink --version && plink2 --version \
-    && (bgenix -help 2>&1 | grep -q bgenix) \
-    && python -c "import numpy, pandas, scipy, matplotlib, seaborn, adjustText, dominate, neat_plots; from manhattan_plot import ManhattanPlot" \
-    && Rscript -e "library(SAIGE)" \
-    && createSparseGRM.R --help >/dev/null \
-    && step1_fitNULLGLMM.R --help >/dev/null \
-    && step2_SPAtests.R --help >/dev/null \
-    && step3_LDmat.R --help >/dev/null \
-    && ps --version
+# Smoke test, last (actions CONVENTIONS.md, Image rule). Exec form, so it runs with only the
+# image's ENV, the way Singularity does; the shared CI runs it again without the entrypoint,
+# as a non-root user.
+COPY smoke.sh /usr/local/bin/nftk-smoke
+RUN ["/bin/sh", "/usr/local/bin/nftk-smoke"]
 
 # Build (context is docker/):
 #   docker build -t pennbiobank/saige:<version> docker/
