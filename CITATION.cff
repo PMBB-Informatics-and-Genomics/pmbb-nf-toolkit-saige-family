@@ -5,5 +5,9 @@ authors:
   - family-names: Rodriguez
     given-names: Zachary
     affiliation: University of Pennsylvania
+    orcid: https://orcid.org/0000-0002-4591-803X
+  - name: Penn Medicine BioBank
 repository-code: https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family
 license: MIT
+abstract: >-
+  Nextflow pipeline for association analyses with SAIGE: single-variant GWAS (with SAIGE-GATE time-to-event models), gene-based ExWAS with rare-variant burden, SKAT and SKAT-O tests, single-variant and gene-burden PheWAS, and PheWAS meta-analysis across biobanks. Part of the PMBB nf-toolkit.
