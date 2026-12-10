@@ -6,17 +6,23 @@
 
 ## Overview
 
-A Nextflow DSL2 pipeline for association analyses with [SAIGE](https://github.com/saigegit/SAIGE), which fits a generalized linear mixed model once per phenotype (step 1) and then tests variants or genes against it (step 2). It handles case-control imbalance and sample relatedness. Pick one analysis per run with `--analysis`:
+SAIGE family runs seven analyses built on [SAIGE](https://github.com/saigegit/SAIGE). They are separate analyses, each with its own inputs, outputs and documentation, that share one backbone. SAIGE fits a generalized linear mixed model per phenotype (step 1) and then tests variants or genes against it (step 2), which handles case-control imbalance and sample relatedness.
 
-| `--analysis` | What it does |
-|---|---|
-| `gwas` | Single-variant association across chromosomes, for binary and quantitative phenotypes. With `--survival_pheno_list` it also runs SAIGE-GATE time-to-event models. With `--output_mode phewas` it runs a single-variant PheWAS: the variants in `--snplist` across many phenotypes, or, in exposure mode, phenotype exposures (`--bin_exposure_list`, `--cont_exposure_list`) instead of genotypes. |
-| `exwas` | Gene-based tests (burden, SKAT, SKAT-O) on exome data, using SAIGE group files. With `--output_mode phewas` it runs a gene-based PheWAS: a short gene list (`--gene_list_file`) across many phenotypes, with per-gene PheWAS plots. |
-| `phewas_meta` | Meta-analysis of `gwas --output_mode phewas` exposure-mode runs from several biobanks. |
+Each run does one analysis, picked with `--analysis` and `--output_mode` (`association`, the default, or `phewas`):
 
-Every association analysis does the same setup first: it splits samples into the cohorts in `--cohort_sets`, drops cohort and phenotype pairs with too few cases or samples, and QCs the step 1 markers with PLINK. Results come out per cohort and phenotype, with Manhattan, QQ or PheWAS plots and an HTML report. Toolkit category: association.
+| Analysis | Run with | What it does | Main inputs | Docs |
+|---|---|---|---|---|
+| **GWAS** | `--analysis gwas` | Single-variant association across the genome, for binary and quantitative phenotypes. Manhattan and QQ plots per cohort and phenotype. | Step 1 PLINK markers; step 2 genotypes per chromosome (PLINK 1, PLINK 2 or BGEN) | [SAIGE GWAS](docs/analyses/SAIGE_GWAS_docs.md) |
+| **SAIGE-GATE** (time-to-event GWAS) | `--analysis gwas` with `--survival_pheno_list` | Single-variant association with survival (event and event-time) phenotypes, alongside or instead of binary and quantitative ones. | As GWAS, plus `--event_time_col` | [SAIGE-GATE](docs/analyses/SAIGE-GATE_docs.md) |
+| **ExWAS** (gene-based tests) | `--analysis exwas` | Burden, SKAT and SKAT-O tests of rare variants grouped by gene, for every gene in the group files, plus the single-variant results. | Exome PLINK files; SAIGE group files per chromosome; MAF and annotation masks | [SAIGE ExWAS](docs/analyses/SAIGE_ExWAS_docs.md) |
+| **Gene-burden PheWAS** | `--analysis exwas --output_mode phewas` | A few genes tested against many phenotypes, with a PheWAS plot per gene. | As ExWAS, plus `--gene_list_file` | [Gene-burden PheWAS](docs/analyses/Single-Gene_Burden_PheWAS_docs.md) |
+| **Single-variant PheWAS** | `--analysis gwas --output_mode phewas` | A few variants tested against many phenotypes, with a PheWAS plot per variant. | As GWAS, plus `--snplist` | [Single-variant PheWAS](docs/analyses/Single-Variant_PheWAS_docs.md) |
+| **Phenotype-exposure PheWAS** | `--analysis gwas --output_mode phewas` with `--bin_exposure_list` / `--cont_exposure_list` | A phenotype (for example T2D or BMI) used as the exposure in place of a genotype, tested against many outcome phenotypes. SAIGE's GRM still handles relatedness. | Phenotype table and step 1 markers; no step 2 genotypes | [Exposure mode](docs/analyses/Single-Variant_PheWAS_docs.md#phenotype-exposure-mode) |
+| **PheWAS meta-analysis** | `--analysis phewas_meta` | Meta-analysis of phenotype-exposure PheWAS results from several cohorts or biobanks: harmonized inputs, inverse-variance and Stouffer meta-analysis, heterogeneity. | One YAML per biobank (`--biobank_yamls`) and `--analyses` | [PheWAS meta-analysis](docs/analyses/PheWAS_Meta_docs.md) |
 
-`--output_mode` (`association`, the default, or `phewas`) picks how results are grouped, plotted and reported.
+**The shared backbone.** Every analysis except the meta-analysis runs the same steps around SAIGE: it splits samples into the cohorts in `--cohort_sets`, drops cohort and phenotype pairs with too few cases or samples, QCs the step 1 markers with PLINK, fits one null model per cohort and phenotype, runs step 2, then merges, filters and renames the results, draws the plots and writes an HTML report. So the phenotype, cohort and covariate parameters work the same way in all of them, and their outputs share one layout (see [Outputs](#outputs)). The meta-analysis is a separate path: it reads finished results and runs no SAIGE steps. Toolkit category: association.
+
+The pages in [`docs/analyses/`](docs/analyses/) explain each analysis in depth: what it tests, its parameters and its outputs. They come from the pre-release version, so their run commands use the old style (`workflows/*.nf` and a `-c` config file of parameters). Run every analysis through this repository with `--analysis`, and put its parameters in a params file (see [Configuring a run](#configuring-a-run--params-file-and--c)).
 
 ## Quick start
 
@@ -44,6 +50,44 @@ outdir: results
 ```
 
 Full examples for every analysis are the test cases in [`tests/main.nf.test`](tests/main.nf.test). The detailed reference for each analysis is in [`docs/analyses/`](docs/analyses/).
+
+## Configuring a run: `-params-file` and `-c`
+
+A run takes two kinds of settings, in two kinds of files:
+
+| | Params file | Nextflow config file |
+|---|---|---|
+| Passed with | `-params-file params.yaml` (or `--name value` on the command line) | `-c my_site.config` |
+| Says | **what** to analyze: the analysis, input files, phenotypes, cohorts, covariates, thresholds, `outdir` | **how and where** to run: executor, queue or account, CPUs and memory, container settings, scratch and cache folders |
+| Format | YAML or JSON, one `name: value` per line, names from the [Parameters](#parameters) tables | Nextflow config (Groovy-like): `process { ... }`, `singularity { ... }`, `executor { ... }` |
+| Changes | with every analysis | rarely; one per cluster or site, shared by every analysis |
+| Checked | against `nextflow_schema.json` before anything runs: a missing input or a wrong type stops the run with the parameter's name | not checked by the pipeline |
+
+A typical cluster run uses both, plus a profile for the container and the scheduler:
+
+```bash
+nextflow run PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family -r vX.Y.Z \
+    -profile singularity,lsf \
+    -c my_site.config \
+    -params-file gwas_t2d.yaml
+```
+
+`my_site.config`, written once for your cluster:
+
+```groovy
+process {
+    queue = 'my_queue'                       // the lsf/slurm profiles set no queue or account
+    withLabel: 'saige_step1' { memory = '64 GB' }   // override a default from conf/base.config
+}
+singularity.cacheDir = '/shared/singularity_cache'   // pull the image once, reuse it
+```
+
+Things to know:
+
+- **Precedence.** For the same parameter, the command line wins over `-params-file`, which wins over a `params { }` block in a `-c` config, which wins over the pipeline's defaults. So a params file can't be overridden by a site config by accident, and `--outdir other` on the command line beats both.
+- **Parameters in a `-c` config still work.** The analysis docs and the pre-release `conf/saige_*.config` files set parameters inside `params { ... }` in a config passed with `-c`. Nextflow still accepts that, and the names are unchanged, but prefer a params file: it holds only the run's choices, it is easy to read and diff, and it keeps the site config free of run settings. To convert, copy each `name = value` line from the `params { }` block into the YAML as `name: value` (lists become `[a, b]`).
+- **`-c` adds, `-C` replaces.** Lowercase `-c` layers your file on top of the pipeline's own `nextflow.config`, which is what you want. Uppercase `-C` makes Nextflow ignore the pipeline's config (profiles, defaults, resource labels), so don't use it.
+- **Profiles** (`-profile docker`, `singularity`, `lsf`, `slurm`, `test`) are named blocks in the pipeline's `nextflow.config`; combine them with commas. See [Profiles and platforms](#profiles-and-platforms).
 
 ## Installation
 
@@ -224,7 +268,7 @@ The sumstats columns follow the GWAS-SSF names (`chromosome`, `base_pair_locatio
 
 - `docker`, `singularity`: run every process in `pennbiobank/saige:<version>`.
 - `test`: a small GWAS on the SAIGE example data (1,000 samples, chromosomes 1–2), read from the [`pmbb-nf-toolkit-test-data`](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data) releases, sized for 2 CPUs and 6 GB.
-- `slurm`, `lsf`: generic executors with no queue or account set. Add your own in a config file passed with `-c`.
+- `slurm`, `lsf`: generic executors with no queue or account set. Add your own in a config file passed with `-c` (see [Configuring a run](#configuring-a-run--params-file-and--c)).
 
 Default resources are in [`conf/base.config`](conf/base.config): step 1 asks for 16 CPUs and 24 GB, step 2 for 1 CPU and 16 GB per job. `GPU` and the `host` values `AOU` and `DNAnexus` switch on platform-specific branches that are not tested yet.
 
