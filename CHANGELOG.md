@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family/compare/v0.1.1...v1.0.0) (2026-12-10)
+
+
+### Miscellaneous Chores
+
+* release 1.0.0 ([#13](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family/issues/13)) ([5738a06](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family/commit/5738a06e4cb097ec8b488df44dfa2b9b72c06f0f))
+
 ## [0.1.1](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family-next/compare/v0.1.0...v0.1.1) (2026-12-10)
 
 
