@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family-next/compare/v0.1.0...v0.1.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* retry a task killed for memory once, with twice the memory ([#7](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family-next/issues/7)) ([8f74711](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family-next/commit/8f74711677947cee5d3f27e7cca9b454b285cca0))
+
 ## 0.1.0 (2026-12-04)
 
 
