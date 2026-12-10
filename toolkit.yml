@@ -4,5 +4,5 @@ description: SAIGE GWAS, SAIGE-GATE survival, ExWAS gene tests, gene and variant
 image: pennbiobank/saige
 platforms_tested: [local-docker]
 io_standard: v0
-doi: null
-zenodo_concept_id: null
+doi: 10.5281/zenodo.25069067
+zenodo_concept_id: 25069067

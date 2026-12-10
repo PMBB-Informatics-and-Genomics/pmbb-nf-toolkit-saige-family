@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family/actions/workflows/ci.yml/badge.svg)](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family)](https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family/releases)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25069067.svg)](https://doi.org/10.5281/zenodo.25069067)
 
 ## Overview
 
@@ -246,6 +247,7 @@ From the legacy `pmbb-nf-toolkit-saige-family` (versions before v1.0.0, now arch
 
 - This repository replaced the legacy one under the same name at v1.0.0. Nextflow keeps the old history in its cache, so run `nextflow drop PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family` once before `nextflow run ... -r v1.0.0`.
 - Pin a release with `-r vX.Y.Z`. The legacy tags remain in `pmbb-nf-toolkit-saige-family-legacy`.
+- If you ran `nextflow pull` before dropping, the pull fails and leaves merge conflicts in Nextflow's copy; after that every command, `nextflow drop` included, stops with "Project config file is malformed". Delete the copy and run again: `rm -rf ~/.nextflow/assets/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family` (or under `$NXF_HOME/assets/` if you set it).
 - `pennbiobank/saige:latest` now points at this pipeline's image. Legacy runs that pulled `:latest` should pin `pennbiobank/saige:2026-05-20` instead.
 
 From the pre-release `pmbb-nf-toolkit-saige-family-dev` versions:
