@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       extended: {type: boolean, default: false, description: Run all nf-test tags}
-  # Weekly extended run. Leave commented while the repo is private, to save Actions minutes.
-  # schedule: [{cron: '0 6 * * 1'}]
+  # Weekly extended run (public repo: free Actions minutes).
+  schedule: [{cron: '0 6 * * 1'}]
 permissions: {contents: read, pull-requests: write}
 jobs:
   ci:

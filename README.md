@@ -242,6 +242,12 @@ Shared inputs are the SAIGE example genotypes and phenotypes (GPL-3.0, from the 
 
 ## Upgrading
 
+From the legacy `pmbb-nf-toolkit-saige-family` (versions before v1.0.0, now archived as `pmbb-nf-toolkit-saige-family-legacy`):
+
+- This repository replaced the legacy one under the same name at v1.0.0. Nextflow keeps the old history in its cache, so run `nextflow drop PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-saige-family` once before `nextflow run ... -r v1.0.0`.
+- Pin a release with `-r vX.Y.Z`. The legacy tags remain in `pmbb-nf-toolkit-saige-family-legacy`.
+- `pennbiobank/saige:latest` now points at this pipeline's image. Legacy runs that pulled `:latest` should pin `pennbiobank/saige:2026-05-20` instead.
+
 From the pre-release `pmbb-nf-toolkit-saige-family-dev` versions:
 
 - One entry point: `nextflow run <repo> --analysis gwas|exwas|phewas_meta` replaces `workflows/saige_*.nf`. SAIGE-GATE runs are `--analysis gwas` with `--survival_pheno_list`.
