@@ -100,6 +100,7 @@ Things to know:
 - **Cohorts** (`--cohort_sets`): the ID column plus one 0/1 column per cohort. `--cohort_list` picks the cohorts to run; `--sex_strat_cohort_list` marks single-sex cohorts, which use `--sex_strat_cat_covars` / `--sex_strat_cont_covars`.
 - **Phenotype lists** (`--bin_pheno_list`, `--quant_pheno_list`, `--survival_pheno_list`): a list, or a file with one column name per line.
 - **Step 1 genotypes** (`--step1_plink_prefix`, or `--exome_plink_prefix` for `exwas`): a PLINK 1 fileset of good-quality markers, used to fit the null model. Optionally a precomputed sparse GRM (`--use_sparse_GRM`).
+  - No genome-wide set (e.g. WGS-only cohorts)? With `--analysis gwas`, set `--step1_from_step2 true` and leave `--step1_plink_prefix` unset. Each step 2 file (chromosome, or chunk with `--enable_chunking`) is QC'd and LD-pruned in its own job with `--maf`, `--geno`, `--hwe` and `--pruning_r2_for_GRM`, and only the pruned markers are merged (`Step1_From_Step2/`, with markers kept per file in `step1_from_step2.summary.tsv`). The merged set then goes through the usual per-cohort step 1 QC. Pruning is loose by default (r² 0.6), so for WGS you will usually also set `--max_vars_for_GRM` (e.g. 150000) and the markers are randomly subset to it. Missing variant IDs become `chr:pos:ref:alt` and duplicated IDs are dropped in this set only; step 2 reads its own files unchanged. Not available in exposure mode.
 - **Step 2 genotypes**: split by chromosome. `--ftype` picks PLINK 1 (`--step2_plink_prefix`), PLINK 2 (`--step2_pgen_prefix`) or BGEN (`--step2_bgen_prefix` + `--bgen_samplefile`); the chromosome is appended to the prefix.
 - **Gene tests** (`exwas`): SAIGE group files per chromosome (`--group_file_prefix`), with `--grouptest_maf` and `--grouptest_annotation` masks. `--gene_location_file` places genes on plots. `--gene_list_file` (one gene per line) limits the tests to those genes; it is required with `--output_mode phewas`.
 - **PheWAS meta-analysis**: one YAML per biobank (`--biobank_yamls`) pointing at that biobank's `gwas --output_mode phewas` exposure-mode results, plus `--analyses`. See [`docs/analyses/PheWAS_Meta_docs.md`](docs/analyses/PheWAS_Meta_docs.md).
@@ -150,6 +151,7 @@ Step 1 and step 2 genotype inputs. Prefixes are path stems without the file exte
 |---|---|---|---|---|
 | `--ftype` | string |  |  | Step 2 genotype format for gwas (output_mode phewas supports PLINK1 and BGEN). |
 | `--step1_plink_prefix` | string |  |  | PLINK 1 fileset for step 1 (null model); usually a pruned, high-quality marker set. |
+| `--step1_from_step2` | boolean | `false` |  | gwas only: build the step 1 markers from the chromosome-separated step 2 files instead of step1_plink_prefix. Each file (or chunk) is QC'd and LD-pruned (maf, geno, hwe, pruning_r2_for_GRM) in its own job and only the pruned markers are merged, so no genome-wide copy is written. For cohorts with only per-chromosome genotypes (e.g. WGS). |
 | `--step2_plink_prefix` | string |  |  | PLINK 1 prefix for step 2; the chromosome is appended (prefix + chr + .bed). |
 | `--step2_pgen_prefix` | string |  |  | PLINK 2 prefix for step 2; the chromosome is appended. |
 | `--step2_bgen_prefix` | string |  |  | BGEN prefix for step 2; the chromosome is appended (.bgen and .bgen.bgi). |
@@ -253,6 +255,7 @@ Under `--outdir`:
 | Path | Contents |
 |---|---|
 | `<cohort>/Saige_Step1/` | QC'd step 1 markers, null models (`<pheno>.rda`), variance ratios and logs |
+| `Step1_From_Step2/` | `--step1_from_step2`: the merged pruned step 1 set, `step1_from_step2.summary.tsv` (markers kept per step 2 file) and per-file logs |
 | `<cohort>/Saige_Step2_Results/` | Raw SAIGE step 2 output per phenotype and chromosome |
 | `<cohort>/Sumstats/` | Merged results per phenotype (`*.saige.gz`) and the filtered table (`*.filtered.saige.csv`, p-value ≤ `p_cutoff_summarize`) with renamed columns |
 | `Summary/` | `pheno_summaries.csv` (N, cases, controls per cohort and phenotype), `sample_exclusion_summary.csv`, top-hits tables |

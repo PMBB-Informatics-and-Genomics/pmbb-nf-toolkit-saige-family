@@ -155,6 +155,11 @@
           "type": "string",
           "description": "PLINK 1 fileset for step 1 (null model); usually a pruned, high-quality marker set."
         },
+        "step1_from_step2": {
+          "type": "boolean",
+          "default": false,
+          "description": "gwas only: build the step 1 markers from the chromosome-separated step 2 files instead of step1_plink_prefix. Each file (or chunk) is QC'd and LD-pruned (maf, geno, hwe, pruning_r2_for_GRM) in its own job and only the pruned markers are merged, so no genome-wide copy is written. For cohorts with only per-chromosome genotypes (e.g. WGS)."
+        },
         "step2_plink_prefix": {
           "type": "string",
           "description": "PLINK 1 prefix for step 2; the chromosome is appended (prefix + chr + .bed)."

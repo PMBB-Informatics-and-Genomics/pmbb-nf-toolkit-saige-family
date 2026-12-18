@@ -24,6 +24,53 @@ nextflow_pipeline {
             }
     }
 
+    test("core: gwas with step1_from_step2 (PLINK1, step 1 built from the per-chromosome files)") {
+        tag "core"
+        tag "step1_from_step2"
+        config "./test_profile.config"
+        when {
+            params {
+                outdir = "$outputDir"
+                step1_plink_prefix = null
+                step1_from_step2 = true
+                // the step 2 test files hold only ~100 markers on chr1-2, many rare: keep nearly all of
+                // them (maf 0.001 and r2 0.99, as in sgate_bgen_no_grm, which uses these same markers for step 1)
+                maf = 0.001
+                min_vars_for_GRM = '30'
+                pruning_r2_for_GRM = '0.99'
+            }
+        }
+        then {
+                assert workflow.success
+                // one QC/pruning job per chromosome, then one merge
+                assert SaigeChecks.find("$outputDir", 'step1_part.*.log').size() == 2
+                def summary = SaigeChecks.table(java.nio.file.Paths.get("$outputDir/Step1_From_Step2/step1_from_step2.summary.tsv"))
+                def total = summary.rows.find { it.part == 'TOTAL' }.markers as int
+                def perChr = summary.rows.findAll { !(it.part in ['TOTAL', 'SAMPLES']) }
+                assert perChr*.part.sort() == ['1', '2']
+                assert total > 0 && total == perChr.sum { it.markers as int }
+                // all samples in the step 2 files (10,000 here), not just those with phenotypes; cohorts are kept later
+                assert (summary.rows.find { it.part == 'SAMPLES' }.markers as int) >= 1000
+                assert SaigeChecks.lines(java.nio.file.Paths.get("$outputDir/Step1_From_Step2/step1_from_step2.bim")).size() == total
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value', 'beta'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
+                assert SaigeChecks.find("$outputDir", '*.gwas.filtered.saige.csv').size() == 6
+            }
+    }
+
+    test("gwas fails when step1_from_step2 and step1_plink_prefix are both set") {
+        tag "core"
+        tag "step1_from_step2"
+        config "./test_profile.config"
+        when { params { outdir = "$outputDir"; step1_from_step2 = true } }
+        then {
+            assert workflow.failed
+            def msg = 'Set --step1_plink_prefix or --step1_from_step2, not both'
+            assert (workflow.stdout + workflow.stderr).join('\n').contains(msg) || path("$launchDir/.nextflow.log").text.contains(msg)
+        }
+    }
+
     test("core: exwas (PLINK1 exome, no GRM)") {
         tag "core"
         when {
@@ -554,6 +601,63 @@ nextflow_pipeline {
                 SaigeChecks.checkSampleExclusions("$outputDir")
                 SaigeChecks.requireFiles("$outputDir", '*.rda')
                 // every filtered file has the columns and valid p-values; some may be empty (nothing passed the filter)
+                def filtered = SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 0, 'p_value') }
+                assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
+        }
+    }
+
+    test("sgate_bgen_step1_from_step2 (survival, step 1 built from the per-chromosome BGENs)") {
+        tag "step1_from_step2"
+        when {
+            params {
+                analysis = 'gwas'
+                outdir = "$outputDir"
+                ftype = "BGEN"
+                use_sparse_GRM = false
+                min_vars_for_GRM = '30'
+                pruning_r2_for_GRM = '0.99'
+                data_csv = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-pheno-v1/pheno_1000samples_survival_with_binary.txt"
+                cohort_sets = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-cohort-tables-v1/saige_extdata.cohorts.IND_ID.csv"
+                step1_plink_prefix = ""
+                step1_from_step2 = true
+                step2_plink_prefix = ""
+                step2_bgen_prefix = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.chr"
+                bgen_samplefile = "https://github.com/PMBB-Informatics-and-Genomics/pmbb-nf-toolkit-test-data/releases/download/syn-saige-extdata-geno-v1/genotype_100markers_2chr.sample"
+                cat_covars = []
+                cont_covars = ["X"]
+                min_bin_cases = null
+                min_quant_n = null
+                min_survival_cases = 50
+                sex_strat_cat_covars = []
+                sex_strat_cont_covars = ["X"]
+                p_cutoff_summarize = 1.0
+                id_col = "IND_ID"
+                maf = 0.001
+                geno = 0.01
+                hwe = 1E-6
+                min_maf = 0
+                min_mac = 40
+                firth_cutoff = 0.1
+                LOCO = "FALSE"
+                inverseNormalize = "TRUE"
+                gene_location_file = "/app/NCBI.gene.loc"
+                cohort_list = ["POP1", "POP2", "POP3"]
+                sex_strat_cohort_list = ["POP2", "POP3"]
+                bin_pheno_list = ["x_binary"]
+                quant_pheno_list = []
+                survival_pheno_list = ["casecontrol"]
+                event_time_col = "survTime"
+                event_time_bin = 1/365
+                sex_specific_pheno_file = null
+                chromosome_list = ["1", "2"]
+            }
+        }
+        then {
+                assert workflow.success
+                def summary = SaigeChecks.table(java.nio.file.Paths.get("$outputDir/Step1_From_Step2/step1_from_step2.summary.tsv"))
+                assert (summary.rows.find { it.part == 'TOTAL' }.markers as int) > 0
+                SaigeChecks.checkSampleExclusions("$outputDir")
+                SaigeChecks.requireFiles("$outputDir", '*.rda')
                 def filtered = SaigeChecks.requireFiles("$outputDir", '*.gwas.filtered.saige.csv').collect { SaigeChecks.checkTable(it, ['chromosome', 'variant_id', 'p_value'], 0, 'p_value') }
                 assert filtered.any { it.rows } : 'every filtered sumstats file is empty'
         }

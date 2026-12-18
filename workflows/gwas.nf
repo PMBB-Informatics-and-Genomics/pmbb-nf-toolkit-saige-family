@@ -11,7 +11,7 @@ nextflow.enable.dsl = 2
 
 include { SAIGE_PREPROCESSING } from '../modules/preprocessing/main.nf'
 
-include { SAIGE_STEP1 } from '../modules/step1/main.nf'
+include { SAIGE_STEP1; SAIGE_STEP1_FROM_STEP2 } from '../modules/step1/main.nf'
 
 include { SAIGE_VAR_STEP2 } from '../modules/variant_step2/main.nf'
 
@@ -80,6 +80,7 @@ workflow SAIGE_GWAS {
         String.format("  %-25s : %s", "step1_sparse_grm", params.step1_sparse_grm),
         String.format("  %-25s : %s", "step1_sparse_grm_samples", params.step1_sparse_grm_samples),
         String.format("  %-25s : %s", "step1_plink_prefix", params.step1_plink_prefix),
+        String.format("  %-25s : %s", "step1_from_step2", params.step1_from_step2),
         String.format("  %-25s : %s", "step2_plink_prefix", params.step2_plink_prefix),
         String.format("  %-25s : %s", "step2_bgen_prefix", params.step2_bgen_prefix),
         String.format("  %-25s : %s", "bgen_samplefile", params.bgen_samplefile),
@@ -141,7 +142,6 @@ workflow SAIGE_GWAS {
 
     pheno_covar_table = params.data_csv
     cohort_table = params.cohort_sets
-    step1_fam = "${params.step1_plink_prefix}.fam"
 
     // Phenotype exposure mode (phewas only): exposures are encoded as dosage markers in a generated BGEN,
     // and each (cohort, exposure) pair becomes its own cohort <cohort>__<exposure>.
@@ -189,6 +189,24 @@ workflow SAIGE_GWAS {
         step2_fam = params.bgen_samplefile
     } else {
         error "ftype must be PLINK1, PLINK2 or BGEN (case matters). Got '${ftype}'."
+    }
+
+    // Step 1 genotypes: step1_plink_prefix, or (step1_from_step2) a pruned set built from the step 2 files,
+    // one QC + pruning job per chromosome (or chunk), so no genome-wide copy of the data is ever written
+    if (params.step1_from_step2) {
+        // no `def` here: Nextflow rejects a def in this block that reads the workflow's undeclared variables
+        step1_src_prefix = params.ftype == 'PLINK1' ? params.step2_plink_prefix \
+                         : params.ftype == 'PLINK2' ? params.step2_pgen_prefix \
+                         : params.step2_bgen_prefix
+        step1_src_units = params.enable_chunking \
+            ? filtered_chunks_list.collect { c, s -> [ "${c}_${s.tokenize('/').last()}".toString(), s ] } \
+            : params.chromosome_list.collect { c -> [ c.toString(), "${step1_src_prefix}${c}".toString() ] }
+        SAIGE_STEP1_FROM_STEP2(step1_src_units)
+        step1_plink = SAIGE_STEP1_FROM_STEP2.out.plink
+        step1_fam = step1_plink.map { bed, bim, fam -> fam }
+    } else {
+        step1_plink = params.step1_plink_prefix
+        step1_fam = "${params.step1_plink_prefix}.fam"
     }
 
     exposure_geno_input = null
@@ -242,7 +260,7 @@ workflow SAIGE_GWAS {
           keep_cohort_bin_pheno_combos,
           keep_cohort_quant_pheno_combos,
           keep_cohort_survival_pheno_combos,
-          params.step1_plink_prefix,
+          step1_plink,
           step1_is_gene)
 
     use_genetic_data_prefix = ftype == 'PLINK1' ? params.step2_plink_prefix \
