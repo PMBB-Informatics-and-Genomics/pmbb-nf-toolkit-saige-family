@@ -840,7 +840,8 @@ process merge_step1_parts {
             for e in bed bim fam; do cp "\$first.\$e" "step1_from_step2.\$e"; done
         else
             tail -n +2 parts.txt > merge_list.txt
-            plink --bfile "\$first" --merge-list merge_list.txt --memory ${use_mem} \\
+            # --allow-no-sex: PLINK 1.9 refuses --make-bed when ambiguous-sex samples have phenotypes in the .fam
+            plink --bfile "\$first" --merge-list merge_list.txt --memory ${use_mem} --allow-no-sex \\
                 --make-bed --out step1_from_step2 > /dev/null || { cat step1_from_step2.log >&2; exit 1; }
         fi
         {
