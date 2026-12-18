@@ -39,7 +39,8 @@ def requiredFor(String analysis) {
             // phewas mode tests the variants in snplist, unless exposure mode supplies the markers
             def exposures = [params.bin_exposure_list, params.cont_exposure_list].any { isSet(it) }
             def phewas = params.output_mode == 'phewas' && !exposures ? ['snplist'] : []
-            return assoc + ['ftype', 'step1_plink_prefix'] + step2 + phewas
+            def step1 = params.step1_from_step2 ? [] : ['step1_plink_prefix']
+            return assoc + ['ftype'] + step1 + step2 + phewas
         case 'exwas':
             def geno = params.exome_plink_prefix ? [] : ['step1_plink_prefix', 'step2_plink_prefix']
             def phewas = params.output_mode == 'phewas' ? ['gene_list_file'] : []
@@ -66,6 +67,20 @@ def checkRequired() {
     def survival = params.survival_pheno_list
     if (survival && !(survival instanceof Collection && survival.isEmpty())) {
         missing += ['event_time_col', 'event_time_bin'].findAll { params[it] == null || params[it] == '' }
+    }
+    if (params.step1_from_step2) {
+        if (params.analysis != 'gwas') {
+            error "--step1_from_step2 is only supported with --analysis gwas."
+        }
+        if (isSet(params.step1_plink_prefix)) {
+            error "Set --step1_plink_prefix or --step1_from_step2, not both."
+        }
+        if ([params.bin_exposure_list, params.cont_exposure_list].any { isSet(it) }) {
+            error "Exposure mode needs --step1_plink_prefix; --step1_from_step2 is not supported there."
+        }
+        if (params.ftype == 'BGEN' && !isSet(params.bgen_samplefile)) {
+            missing << 'bgen_samplefile'
+        }
     }
     if (missing) {
         error "--analysis ${params.analysis} needs: ${missing.unique().collect { '--' + it }.join(', ')}"

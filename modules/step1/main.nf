@@ -755,11 +755,144 @@ process call_saige_step1_survival_with_sparse_GRM {
         """
 }
 
+/*
+ * Step 1 markers from the chromosome-separated step 2 files (--step1_from_step2), for datasets with no
+ * separate genome-wide genotype set (e.g. WGS-only cohorts). Each step 2 file (a chromosome, or a chunk
+ * with enable_chunking) is QC'd and LD-pruned on its own, with the same maf / geno / hwe /
+ * pruning_r2_for_GRM settings as plink_qc_for_step1, on all samples in the file. Only the pruned markers
+ * are written, then merged into one small PLINK 1 set (merge_step1_parts). That set goes through the
+ * usual per-cohort plink_qc_for_step1 (cohort --keep, re-pruning, min/max_vars_for_GRM), so nothing
+ * downstream changes. Missing variant IDs ('.') become chr:pos:ref:alt and duplicated IDs are dropped,
+ * because plink2 pruning needs unique IDs; these IDs only label GRM markers, step 2 reads its own files.
+ */
+process qc_prune_step2_file_for_step1 {
+    label 'process_medium'
+    publishDir "${params.outdir}/Step1_From_Step2/logs/", pattern: '*.log', mode: params.publish_dir_mode
+
+    input:
+        tuple val(unit), path(geno_files)
+        path(bgen_sample, stageAs: 'bgen_sample/*')
+    output:
+        tuple val(unit), path("step1_part.${unit}.{bed,bim,fam}"), optional: true, emit: plink
+        path "step1_part.${unit}.log", emit: log
+    script:
+        def use_mem = Math.floor(task.memory.toMega() * 0.85) as int
+        def prune_r2 = params.pruning_r2_for_GRM == null ? '0.6' : params.pruning_r2_for_GRM
+        def files = [geno_files].flatten()
+        def stem = { String ext -> def n = files.find { it.name.endsWith(ext) }.name; n.substring(0, n.length() - ext.length()) }
+        def in_flags = params.ftype == 'PLINK1' ? "--bfile ${stem('.bed')}" \
+                     : params.ftype == 'PLINK2' ? "--pfile ${stem('.pgen')}" \
+                     : "--bgen ${stem('.bgen')}.bgen ref-first --sample ${bgen_sample}"
+        def id_flags = "--set-missing-var-ids '@:#:\$r:\$a' --new-id-max-allele-len 1000 missing --rm-dup exclude-all"
+        """
+        set -uo pipefail   # no -e: a failed pruning run is inspected below
+        # plink2 --out step1_part.<unit> also writes step1_part.<unit>.log, so our record is written last
+        rec="unit=${unit} ftype=${params.ftype} maf=${params.maf} geno=${params.geno} hwe=${params.hwe} r2=${prune_r2}"
+
+        plink2 ${in_flags} ${id_flags} \\
+            --memory ${use_mem} --threads ${task.cpus} \\
+            --snps-only --max-alleles 2 --not-chr X,Y,MT,XY,PAR1,PAR2 \\
+            --geno ${params.geno} --maf ${params.maf} --hwe ${params.hwe} \\
+            --indep-pairwise 50kb 1 ${prune_r2} \\
+            --out prune.${unit} > /dev/null
+        rc=\$?
+        if [ \$rc -ne 0 ]; then
+            # a file with nothing left after QC (e.g. chrX, or a tiny chunk) contributes no markers
+            if grep -qi 'no variants remaining' prune.${unit}.log; then
+                echo "\$rec markers_kept=0 (no variants left after QC)" > step1_part.${unit}.log; exit 0
+            fi
+            cat prune.${unit}.log >&2; exit \$rc
+        fi
+
+        n=\$(wc -l < prune.${unit}.prune.in)
+        if [ "\$n" -gt 0 ]; then
+            plink2 ${in_flags} ${id_flags} \\
+                --memory ${use_mem} --threads ${task.cpus} \\
+                --extract prune.${unit}.prune.in \\
+                --make-bed --out step1_part.${unit} > /dev/null || { cat step1_part.${unit}.log >&2; exit 1; }
+        fi
+        echo "\$rec markers_kept=\$n" > step1_part.${unit}.log
+        """
+    stub:
+        """
+        touch step1_part.${unit}.bed step1_part.${unit}.bim step1_part.${unit}.fam
+        echo "unit=${unit} markers_kept=0 (stub)" > step1_part.${unit}.log
+        """
+}
+
+process merge_step1_parts {
+    label 'process_medium'
+    publishDir "${params.outdir}/Step1_From_Step2/", mode: params.publish_dir_mode
+
+    input:
+        path(parts)   // every step1_part.<unit>.{bed,bim,fam}
+    output:
+        tuple path('step1_from_step2.bed'), path('step1_from_step2.bim'), path('step1_from_step2.fam'), emit: plink
+        path 'step1_from_step2.summary.tsv', emit: summary
+    script:
+        def use_mem = Math.floor(task.memory.toMega() * 0.85) as int
+        """
+        set -euo pipefail
+        ls step1_part.*.bed | sed 's/\\.bed\$//' | sort -V > parts.txt
+        n=\$(wc -l < parts.txt)
+        first=\$(head -n 1 parts.txt)
+        if [ "\$n" -eq 1 ]; then
+            for e in bed bim fam; do cp "\$first.\$e" "step1_from_step2.\$e"; done
+        else
+            tail -n +2 parts.txt > merge_list.txt
+            # --allow-no-sex: PLINK 1.9 refuses --make-bed when ambiguous-sex samples have phenotypes in the .fam
+            plink --bfile "\$first" --merge-list merge_list.txt --memory ${use_mem} --allow-no-sex \\
+                --make-bed --out step1_from_step2 > /dev/null || { cat step1_from_step2.log >&2; exit 1; }
+        fi
+        {
+            printf 'part\\tmarkers\\n'
+            while read -r p; do printf '%s\\t%s\\n' "\${p#step1_part.}" "\$(wc -l < "\$p.bim")"; done < parts.txt
+            printf 'TOTAL\\t%s\\n' "\$(wc -l < step1_from_step2.bim)"
+            printf 'SAMPLES\\t%s\\n' "\$(wc -l < step1_from_step2.fam)"
+        } > step1_from_step2.summary.tsv
+        cat step1_from_step2.summary.tsv
+        """
+    stub:
+        """
+        touch step1_from_step2.bed step1_from_step2.bim step1_from_step2.fam
+        printf 'part\\tmarkers\\nTOTAL\\t0\\n' > step1_from_step2.summary.tsv
+        """
+}
+
 include {
     paramToList
     getGpuMachineTypeChannel
     isSexStratCohort
 } from '../helpers/main.nf'
+
+/*
+ * Build the step 1 PLINK set from the step 2 files (see qc_prune_step2_file_for_step1).
+ * take:  step2_units, a list of [unit, file stem]: one per chromosome (stem = prefix + chr) or per chunk
+ * emit:  plink, a value channel of [bed, bim, fam]; summary, markers kept per unit
+ */
+workflow SAIGE_STEP1_FROM_STEP2 {
+    take:
+        step2_units
+    main:
+        step1_src_suffixes = params.ftype == 'PLINK1' ? ['.bed', '.bim', '.fam'] \
+                     : params.ftype == 'PLINK2' ? ['.pgen', '.pvar', '.psam'] \
+                     : ['.bgen']
+        units = Channel.fromList(step2_units).map { unit, stem ->
+            new Tuple(unit, step1_src_suffixes.collect { ext -> "${stem}${ext}" })
+        }
+        bgen_sample = params.ftype == 'BGEN' ? params.bgen_samplefile : []
+
+        qc_prune_step2_file_for_step1(units, bgen_sample)
+        parts = qc_prune_step2_file_for_step1.out.plink
+            .map { unit, files -> files }
+            .flatten()
+            .collect()
+            .ifEmpty { error 'step1_from_step2: no markers passed QC in any step 2 file. See Step1_From_Step2/logs/.' }
+        merge_step1_parts(parts)
+    emit:
+        plink = merge_step1_parts.out.plink.first()
+        summary = merge_step1_parts.out.summary
+}
 
 workflow SAIGE_STEP1 {
     take:
@@ -768,7 +901,7 @@ workflow SAIGE_STEP1 {
         keep_cohort_bin_pheno_combos
         keep_cohort_quant_pheno_combos
         keep_cohort_survival_pheno_combos
-        use_step1_prefix
+        use_step1_prefix    // PLINK 1 prefix (string), or a value channel of [bed, bim, fam] (SAIGE_STEP1_FROM_STEP2)
         IS_GENE
     main:
         bin_pheno_list = paramToList(params.bin_pheno_list)
@@ -779,30 +912,36 @@ workflow SAIGE_STEP1 {
         survival_pheno = Channel.fromList(survival_pheno_list)
         plink_suffixes_list = ['.bed', '.bim', '.fam']
 
+        // Step 1 PLINK files: from the prefix, or the set built from the step 2 files
+        from_prefix = use_step1_prefix instanceof CharSequence
+        plink_inputs_tuple = from_prefix \
+            ? new Tuple(*plink_suffixes_list.collect { ext -> use_step1_prefix + ext }) \
+            : use_step1_prefix
+        // the QC processes take the prefix as a val input but do not use it
+        qc_prefix_label = from_prefix ? use_step1_prefix : 'step1_from_step2'
+
         // First decide how to set up plink files - no GRM means we have to run QC. with GRM, we can use them directly
         if (params.use_sparse_GRM) {
             // We can use the input plink files directly - they should be the set of variants used to make the GRM
-            cohort_plinkset = cohort_sample_lists.map { cohort, sample_list -> \
-                new Tuple(cohort, new Tuple(*plink_suffixes_list.collect { ext -> use_step1_prefix + ext }))
-            }
+            cohort_plinkset = from_prefix \
+                ? cohort_sample_lists.map { cohort, sample_list -> new Tuple(cohort, plink_inputs_tuple) } \
+                : cohort_sample_lists.combine(plink_inputs_tuple.map { trio -> [trio] }).map { cohort, sample_list, trio -> new Tuple(cohort, trio) }
         }
         else {
-            // set up inputs for plink_qc
-            plink_inputs_tuple = new Tuple(*plink_suffixes_list.collect { ext -> use_step1_prefix + ext })
 
             if (IS_GENE) {
                 // call plink_qc for each cohort (gene version, samples rare variants)
-                //(cohort_plinkset, logs) = plink_qc_for_step1_saige_gene(cohort_sample_lists, use_step1_prefix, plink_inputs_tuple)
-                (cohort_plinkset, logs) = plink_qc_for_step1_saige_gene(cohort_sample_lists, use_step1_prefix, plink_inputs_tuple)
+                //(cohort_plinkset, logs) = plink_qc_for_step1_saige_gene(cohort_sample_lists, qc_prefix_label, plink_inputs_tuple)
+                (cohort_plinkset, logs) = plink_qc_for_step1_saige_gene(cohort_sample_lists, qc_prefix_label, plink_inputs_tuple)
             }
             else {
                 if (params.host == 'DNAnexus') {
                     // Check for existing PLINK files instead of running QC
-                    (cohort_plinkset, logs) = dnanexus_skip_plink_qc_for_step1(cohort_sample_lists, use_step1_prefix, plink_inputs_tuple)
+                    (cohort_plinkset, logs) = dnanexus_skip_plink_qc_for_step1(cohort_sample_lists, qc_prefix_label, plink_inputs_tuple)
                 }
                 else {
                     // call plink_qc for each cohort
-                    (cohort_plinkset, logs) = plink_qc_for_step1(cohort_sample_lists, use_step1_prefix, plink_inputs_tuple)
+                    (cohort_plinkset, logs) = plink_qc_for_step1(cohort_sample_lists, qc_prefix_label, plink_inputs_tuple)
                 }
             }
         }
