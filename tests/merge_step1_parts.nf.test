@@ -1,0 +1,33 @@
+// Process test for merge_step1_parts (--step1_from_step2). Fixture: tests/data/step1_parts (make_fixture.py), two
+// tiny parts whose .fam has case/control phenotypes and an ambiguous-sex sample, as real cohort files do. PLINK 1.9
+// refuses --make-bed on that without --allow-no-sex; the pipeline-level tests did not catch it because the test
+// genotypes have no phenotypes and the chr22-only run never merges.
+nextflow_process {
+    name "merge_step1_parts"
+    script "../modules/step1/main.nf"
+    process "merge_step1_parts"
+
+    test("merges parts whose .fam has phenotypes and an ambiguous-sex sample") {
+        tag "core"
+        tag "step1_from_step2"
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = Channel.fromPath("$projectDir/tests/data/step1_parts/step1_part.*.{bed,bim,fam}").collect()
+                """
+            }
+        }
+        then {
+            assert process.success
+            def summary = new File(process.out.summary[0].toString()).readLines()*.split('\t').collectEntries { [it[0], it[1]] }
+            assert summary['1'] == '3'
+            assert summary['2'] == '2'
+            assert summary['TOTAL'] == '5'
+            assert summary['SAMPLES'] == '6'
+            def (bed, bim, fam) = process.out.plink[0]
+            assert new File(bim.toString()).readLines().size() == 5
+            assert new File(fam.toString()).readLines().size() == 6
+        }
+    }
+}
